@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="SFTracker"/>
+<meta name="theme-color" content="#1B9E75"/>
+<title>Study & Finance Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import {
+    getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+    signOut, onAuthStateChanged, updatePassword, EmailAuthProvider,
+    reauthenticateWithCredential
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+  import {
+    getFirestore, doc, setDoc, getDoc, onSnapshot, collection,
+    serverTimestamp, enableIndexedDbPersistence, updateDoc
+  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+  // ══════════════════════════════════════════════════════
+  // FIREBASE CONFIG — Replace with your own project config
+  // Get it from: https://console.firebase.google.com
+  // ══════════════════════════════════════════════════════
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyAB1oISprhTx-rzbyRbwrotNP43Oyeqq1o",
+  authDomain: "studyfinanceapp.firebaseapp.com",
+  projectId: "studyfinanceapp",
+  storageBucket: "studyfinanceapp.firebasestorage.app",
+  messagingSenderId: "296728578794",
+  appId: "1:296728578794:web:896a1631b02f34f6f16593",
+  measurementId: "G-J6R5T6Z0JH"
+};
+
+  // Check if using real config
+  const FIREBASE_CONFIGURED = !firebaseConfig.apiKey.includes('DEMO_REPLACE');
+
+  let app, auth, db;
+  if (FIREBASE_CONFIGURED) {
+    app = initializeApp(firebaseConfig);
+    auth = getAuth(app);
+    db = getFirestore(app);
+    // Enable offline persistence
+    try {
+      await enableIndexedDbPersistence(db);
+    } catch(e) {}
+  }
+
+  // Expose to global scope
+  window._firebase = { app, auth, db, FIREBASE_CONFIGURED };
+  window._fbModules = {
+    createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
+    onAuthStateChanged, updatePassword, EmailAuthProvider, reauthenticateWithCredential,
+    doc, setDoc, getDoc, onSnapshot, collection, serverTimestamp, updateDoc
+  };
+  window._firebaseReady = true;
+  document.dispatchEvent(new Event('firebase-ready'));
+</script>
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F0EEE9;--surface:#FFFFFF;--surface2:#F7F6F3;--border:#E3E0D8;
+  --text:#1A1916;--muted:#78756E;--accent:#1B9E75;--accent-light:#E8F5EF;
+  --accent2:#2979D4;--accent2-light:#EAF1FB;--danger:#D94040;--danger-light:#FAEAEA;
+  --amber:#C07B10;--amber-light:#FEF3E2;--purple:#6B5FD8;--purple-light:#EEECFC;
+  --loan-give:#0F9E8A;--loan-give-light:#E5F5F3;--loan-take:#C14B00;--loan-take-light:#FEF0E6;
+  --bkash:#E2136E;--bkash-light:#FDE8F3;--nagad:#F05A28;--nagad-light:#FEF0EB;
+  --radius:14px;--radius-sm:8px;
+  --shadow:0 1px 3px rgba(0,0,0,.07),0 4px 16px rgba(0,0,0,.05);
+  --shadow-md:0 2px 8px rgba(0,0,0,.09),0 8px 32px rgba(0,0,0,.07);
+  --transition:all .18s cubic-bezier(.4,0,.2,1);
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+  --header-h:60px;--nav-h:56px;
+}
+html{-webkit-tap-highlight-color:transparent;scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+button{font-family:var(--font);cursor:pointer;border:none;outline:none}
+input,select,textarea{font-family:var(--font);outline:none;border:none}
+
+/* ─── FIREBASE CONFIG BANNER ─── */
+#firebase-config-banner{display:none;position:fixed;inset:0;z-index:2000;background:linear-gradient(135deg,#0f172a,#1e293b);color:#fff;align-items:center;justify-content:center;padding:24px;flex-direction:column;text-align:center;}
+#firebase-config-banner.show{display:flex}
+.fcb-box{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:36px 32px;max-width:560px;width:100%}
+.fcb-icon{font-size:48px;margin-bottom:16px}
+.fcb-title{font-size:22px;font-weight:800;margin-bottom:8px;color:#fff}
+.fcb-sub{font-size:14px;color:rgba(255,255,255,.6);margin-bottom:24px;line-height:1.6}
+.fcb-steps{text-align:left;margin-bottom:24px}
+.fcb-step{display:flex;gap:12px;margin-bottom:14px;align-items:flex-start}
+.fcb-step-num{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#1B9E75,#2979D4);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;margin-top:1px}
+.fcb-step-text{font-size:13px;color:rgba(255,255,255,.8);line-height:1.6}
+.fcb-step-text strong{color:#fff}
+.fcb-code{background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:14px;font-family:monospace;font-size:11px;color:#4ade80;margin-top:8px;line-height:1.8;overflow-x:auto;text-align:left}
+.fcb-or{text-align:center;color:rgba(255,255,255,.4);font-size:12px;margin:20px 0;position:relative}
+.fcb-or::before,.fcb-or::after{content:'';position:absolute;top:50%;width:42%;height:1px;background:rgba(255,255,255,.1)}
+.fcb-or::before{left:0}.fcb-or::after{right:0}
+.fcb-demo-btn{width:100%;padding:12px;background:linear-gradient(135deg,#1B9E75,#2979D4);color:#fff;border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;border:none}
+.fcb-demo-btn:hover{opacity:.9}
+
+/* ─── LOGIN ─── */
+#login-screen{position:fixed;inset:0;z-index:1000;background:linear-gradient(135deg,#0f2027 0%,#203a43 50%,#2c5364 100%);display:flex;align-items:center;justify-content:center;padding:20px;}
+.login-box{background:rgba(255,255,255,.07);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.15);border-radius:24px;padding:40px 32px;width:100%;max-width:440px;box-shadow:0 20px 60px rgba(0,0,0,.4);animation:loginFadeIn .4s ease;}
+@keyframes loginFadeIn{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.login-logo{text-align:center;margin-bottom:28px}
+.login-logo .lg-icon{width:64px;height:64px;margin:0 auto 12px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 8px 24px rgba(27,158,117,.4);}
+.login-logo h1{font-size:22px;font-weight:700;color:#fff;letter-spacing:-.5px}
+.login-logo p{font-size:13px;color:rgba(255,255,255,.5);margin-top:4px}
+.login-mode-badge{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700}
+.login-mode-badge.firebase{background:rgba(27,158,117,.2);color:#4ade80}
+.login-mode-badge.demo{background:rgba(192,123,16,.2);color:#fbbf24}
+.login-tabs{display:flex;background:rgba(255,255,255,.1);border-radius:10px;padding:3px;margin-bottom:24px}
+.login-tab{flex:1;padding:8px;border-radius:8px;font-size:13px;font-weight:600;color:rgba(255,255,255,.5);background:transparent;transition:var(--transition)}
+.login-tab.active{background:rgba(255,255,255,.15);color:#fff}
+.login-field{margin-bottom:14px}
+.login-field label{display:block;font-size:11px;font-weight:600;color:rgba(255,255,255,.5);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+.login-field input{width:100%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:12px 14px;font-size:14px;color:#fff;transition:var(--transition);}
+.login-field input::placeholder{color:rgba(255,255,255,.3)}
+.login-field input:focus{border-color:var(--accent);background:rgba(255,255,255,.15);box-shadow:0 0 0 3px rgba(27,158,117,.2)}
+.login-btn{width:100%;padding:13px;background:linear-gradient(135deg,var(--accent),#168a63);color:#fff;font-size:15px;font-weight:700;border-radius:12px;margin-top:8px;transition:var(--transition);box-shadow:0 4px 16px rgba(27,158,117,.3);display:flex;align-items:center;justify-content:center;gap:8px}
+.login-btn:hover{box-shadow:0 6px 24px rgba(27,158,117,.5);transform:translateY(-1px)}
+.login-btn:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.login-err{color:#ff6b6b;font-size:12px;text-align:center;margin-top:10px;display:none}
+.login-hint{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:12px 14px;margin-top:16px;font-size:12px;color:rgba(255,255,255,.5);line-height:1.6}
+.login-hint strong{color:rgba(255,255,255,.8)}
+.login-spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin 0.6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ─── SYNC STATUS PILL ─── */
+.sync-pill{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:600;border:1px solid;transition:var(--transition)}
+.sync-pill.connected{background:var(--accent-light);color:var(--accent);border-color:var(--accent)}
+.sync-pill.syncing{background:var(--amber-light);color:var(--amber);border-color:var(--amber)}
+.sync-pill.offline{background:var(--danger-light);color:var(--danger);border-color:var(--danger)}
+.sync-pill.demo{background:var(--purple-light);color:var(--purple);border-color:var(--purple)}
+.sync-pulse{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.sync-pill.connected .sync-pulse{background:var(--accent);animation:pulse 2s infinite}
+.sync-pill.syncing .sync-pulse{background:var(--amber);animation:pulse 1s infinite}
+.sync-pill.offline .sync-pulse{background:var(--danger)}
+.sync-pill.demo .sync-pulse{background:var(--purple)}
+
+/* ─── APP LAYOUT ─── */
+#app{display:flex;flex-direction:column;min-height:100vh;display:none}
+.header{position:sticky;top:0;z-index:100;height:var(--header-h);background:rgba(255,255,255,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px;}
+.header-title{display:flex;align-items:center;gap:10px}
+.header-title .icon{width:34px;height:34px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.header-title h1{font-size:15px;font-weight:700;letter-spacing:-.3px;white-space:nowrap}
+.header-right{display:flex;align-items:center;gap:8px}
+.header-clock{text-align:right}
+.clock{font-family:var(--mono);font-size:14px;font-weight:500;color:var(--text);letter-spacing:.5px}
+.date-label{font-size:10px;color:var(--muted);white-space:nowrap}
+.user-badge{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:4px 10px 4px 4px;cursor:pointer;transition:var(--transition);}
+.user-badge:hover{border-color:var(--accent)}
+.user-badge .ub-avatar{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;}
+.user-badge .ub-name{font-size:11px;font-weight:600;color:var(--text)}
+.notif-btn{width:34px;height:34px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:16px;position:relative;transition:var(--transition);}
+.notif-btn:hover{border-color:var(--accent)}
+.notif-badge{position:absolute;top:-3px;right:-3px;width:16px;height:16px;border-radius:50%;background:var(--danger);color:#fff;font-size:9px;font-weight:700;display:none;align-items:center;justify-content:center;border:2px solid var(--surface);}
+.nav{position:sticky;top:var(--header-h);z-index:99;background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;height:var(--nav-h);}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:500;color:var(--muted);background:transparent;transition:var(--transition);position:relative;}
+.nav-btn .nb-icon{font-size:18px;line-height:1}
+.nav-btn::after{content:'';position:absolute;bottom:0;left:20%;right:20%;height:2px;background:var(--accent);border-radius:2px 2px 0 0;transform:scaleX(0);transition:var(--transition)}
+.nav-btn.active{color:var(--accent)}
+.nav-btn.active::after{transform:scaleX(1)}
+main{flex:1;padding:16px;max-width:900px;margin:0 auto;width:100%}
+.tab{display:none;animation:fadeIn .2s ease}
+.tab.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ─── CARDS ─── */
+.card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:16px;box-shadow:var(--shadow)}
+.card-sm{background:var(--surface);border-radius:var(--radius-sm);border:1px solid var(--border);padding:12px 14px;box-shadow:var(--shadow)}
+.metric-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:16px}
+@media(min-width:600px){.metric-grid{grid-template-columns:repeat(4,1fr)}}
+.metric-card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:14px 16px;box-shadow:var(--shadow);transition:var(--transition)}
+.metric-card:hover{box-shadow:var(--shadow-md);transform:translateY(-1px)}
+.metric-label{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.metric-val{font-size:22px;font-weight:700;letter-spacing:-1px;line-height:1.1;margin-bottom:2px}
+.metric-sub{font-size:11px;color:var(--muted)}
+.section-title{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:20px 0 10px}
+.input-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow);margin-bottom:14px}
+.input-group{display:flex;flex-direction:column;gap:3px}
+.input-group label{font-size:10px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.inp{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:14px;color:var(--text);transition:var(--transition);min-width:0}
+.inp:focus{border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px rgba(27,158,117,.1)}
+.inp::placeholder{color:var(--muted)}
+.sel{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13px;color:var(--text);transition:var(--transition);cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2378756E'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px}
+.sel:focus{border-color:var(--accent);background-color:var(--surface);box-shadow:0 0 0 3px rgba(27,158,117,.1)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;transition:var(--transition);white-space:nowrap}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#168a63;box-shadow:0 2px 8px rgba(27,158,117,.3)}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--border)}
+.btn-danger{background:var(--danger-light);color:var(--danger)}
+.btn-danger:hover{background:var(--danger);color:#fff}
+.btn-blue{background:var(--accent2);color:#fff}
+.btn-blue:hover{background:#1c65b8;box-shadow:0 2px 8px rgba(41,121,212,.3)}
+.btn-icon{width:30px;height:30px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;transition:var(--transition);background:transparent}
+.btn-icon:hover{background:var(--danger-light);color:var(--danger)}
+.list-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px 14px;display:flex;align-items:center;gap:10px;transition:var(--transition);animation:slideIn .15s ease}
+@keyframes slideIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+.list-item:hover{border-color:var(--accent);box-shadow:0 0 0 3px rgba(27,158,117,.06)}
+.list-items{display:flex;flex-direction:column;gap:6px}
+.badge{display:inline-flex;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:600}
+.progress-bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin-top:6px}
+.progress-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .5s cubic-bezier(.4,0,.2,1)}
+.chart-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);position:relative}
+.chart-title{font-size:12px;font-weight:600;color:var(--muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px}
+.charts-grid{display:grid;gap:12px;grid-template-columns:1fr;margin-bottom:16px}
+@media(min-width:600px){.charts-grid{grid-template-columns:1fr 1fr}}
+.day-strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none}
+.day-strip::-webkit-scrollbar{display:none}
+.day-btn{flex-shrink:0;padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;background:var(--surface);border:1.5px solid var(--border);color:var(--muted);transition:var(--transition);white-space:nowrap}
+.day-btn.today-marker::after{content:'·';margin-left:2px;color:var(--accent)}
+.day-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 2px 8px rgba(27,158,117,.3)}
+.day-btn:hover:not(.active){border-color:var(--accent);color:var(--accent)}
+.act-row{background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;display:flex;align-items:center;gap:10px;transition:var(--transition);animation:slideIn .15s ease}
+.act-row.done{background:var(--accent-light);border-color:var(--accent)}
+.act-row:hover{box-shadow:var(--shadow)}
+.check-box{width:26px;height:26px;border-radius:8px;border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px;transition:var(--transition);cursor:pointer;background:var(--surface)}
+.check-box.checked{background:var(--accent);border-color:var(--accent);color:#fff}
+.act-name{flex:1;font-size:14px;font-weight:500;transition:var(--transition)}
+.act-row.done .act-name{color:var(--muted);text-decoration:line-through}
+.time-chip{font-family:var(--mono);font-size:11px;color:var(--accent2);background:var(--accent2-light);padding:3px 7px;border-radius:5px;white-space:nowrap}
+.dur-chip{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.cat-badge-study{background:var(--accent2-light);color:var(--accent2)}
+.cat-badge-finance{background:var(--accent-light);color:var(--accent)}
+.cat-badge-health{background:var(--amber-light);color:var(--amber)}
+.cat-badge-other{background:var(--purple-light);color:var(--purple)}
+.fin-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.fin-tab{padding:6px 16px;border-radius:20px;font-size:12px;font-weight:600;background:var(--surface);border:1.5px solid var(--border);color:var(--muted);transition:var(--transition)}
+.fin-tab.active{color:#fff;border-color:transparent}
+.fin-tab.t-all.active{background:var(--text)}
+.fin-tab.t-income.active{background:var(--accent)}
+.fin-tab.t-expense.active{background:var(--danger)}
+.fin-tab.t-saving.active{background:var(--accent2)}
+.fin-tab.t-loangive.active{background:var(--loan-give)}
+.fin-tab.t-loantake.active{background:var(--loan-take)}
+.loan-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.loan-card{border-radius:var(--radius);padding:14px 16px;border:1.5px solid;box-shadow:var(--shadow)}
+.loan-card.give{background:var(--loan-give-light);border-color:var(--loan-give)}
+.loan-card.take{background:var(--loan-take-light);border-color:var(--loan-take)}
+.loan-card .lc-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.loan-card.give .lc-label{color:var(--loan-give)}
+.loan-card.take .lc-label{color:var(--loan-take)}
+.loan-card .lc-val{font-size:20px;font-weight:700;letter-spacing:-.5px}
+.loan-card.give .lc-val{color:var(--loan-give)}
+.loan-card.take .lc-val{color:var(--loan-take)}
+.loan-card .lc-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
+.dot-pending{background:var(--amber)}
+.dot-paid{background:var(--accent)}
+.empty{text-align:center;padding:32px 16px;color:var(--muted)}
+.empty .empty-icon{font-size:32px;margin-bottom:8px}
+.empty p{font-size:14px}
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:#fff;padding:10px 20px;border-radius:20px;font-size:13px;font-weight:500;box-shadow:var(--shadow-md);z-index:999;opacity:0;transition:all .25s ease;pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center;}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.scroll-list{max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:2px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.scroll-list::-webkit-scrollbar{width:4px}
+.scroll-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* ─── WALLET ─── */
+.wallet-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.wallet-card{border-radius:var(--radius);padding:16px;border:2px solid;box-shadow:var(--shadow);position:relative;overflow:hidden;cursor:pointer;transition:var(--transition);}
+.wallet-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+.wallet-card.bkash{background:var(--bkash-light);border-color:var(--bkash)}
+.wallet-card.nagad{background:var(--nagad-light);border-color:var(--nagad)}
+.wc-logo{font-size:22px;margin-bottom:6px}
+.wc-name{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.wallet-card.bkash .wc-name{color:var(--bkash)}
+.wallet-card.nagad .wc-name{color:var(--nagad)}
+.wc-balance{font-size:24px;font-weight:800;letter-spacing:-1px;margin-bottom:2px}
+.wallet-card.bkash .wc-balance{color:var(--bkash)}
+.wallet-card.nagad .wc-balance{color:var(--nagad)}
+.wc-sub{font-size:10px;color:var(--muted)}
+.wc-updated{font-size:9px;color:var(--muted);margin-top:4px;font-family:var(--mono)}
+.wc-sync-badge{display:inline-flex;align-items:center;gap:3px;font-size:9px;font-weight:700;padding:2px 6px;border-radius:10px;margin-top:4px}
+.wc-sync-badge.live{background:rgba(27,158,117,.15);color:var(--accent)}
+.wc-sync-badge.stale{background:rgba(192,123,16,.15);color:var(--amber)}
+.wc-edit-btn{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.06);border-radius:6px;padding:4px 8px;font-size:10px;font-weight:700;color:var(--muted);transition:var(--transition);}
+.wc-edit-btn:hover{background:rgba(0,0,0,.12)}
+.wallet-total-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;box-shadow:var(--shadow);}
+.wtb-label{font-size:12px;color:var(--muted);font-weight:600}
+.wtb-val{font-size:18px;font-weight:800;color:var(--text);letter-spacing:-.5px;font-family:var(--mono)}
+.wallet-tx-list{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.wallet-tx-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:13px;}
+.wtx-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.wtx-dot.in{background:var(--accent)}
+.wtx-dot.out{background:var(--danger)}
+
+/* ─── SYNC BANNER ─── */
+.sync-banner{display:flex;align-items:center;gap:8px;background:var(--accent-light);border:1px solid var(--accent);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:12px;}
+.sync-banner .sb-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:pulse 2s ease infinite;flex-shrink:0}
+.sync-banner .sb-text{flex:1;color:var(--text);font-weight:500}
+.sync-banner .sb-time{font-family:var(--mono);font-size:10px;color:var(--muted)}
+.sync-banner.warning{background:var(--amber-light);border-color:var(--amber)}
+.sync-banner.warning .sb-dot{background:var(--amber)}
+.sync-banner.error{background:var(--danger-light);border-color:var(--danger)}
+.sync-banner.error .sb-dot{background:var(--danger)}
+.sync-banner.demo{background:var(--purple-light);border-color:var(--purple)}
+.sync-banner.demo .sb-dot{background:var(--purple)}
+
+/* ─── MODALS ─── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);backdrop-filter:blur(4px);z-index:200;align-items:flex-end;justify-content:center}
+@media(min-width:500px){.modal-bg{align-items:center}}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius) var(--radius) 0 0;padding:20px;width:100%;max-width:480px;max-height:90vh;overflow-y:auto;animation:slideUp .22s cubic-bezier(.4,0,.2,1)}
+@media(min-width:500px){.modal{border-radius:var(--radius)}}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between}
+.modal-fields{display:flex;flex-direction:column;gap:10px}
+.modal-fields .field label{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:4px}
+.modal-fields .field .inp,.modal-fields .field .sel{width:100%;display:block}
+.modal-footer{display:flex;gap:8px;margin-top:16px;justify-content:flex-end}
+
+/* ─── USER MENU ─── */
+.user-menu{position:fixed;top:68px;right:16px;width:240px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-md);z-index:500;display:none;animation:fadeIn .15s ease;overflow:hidden;}
+.user-menu.open{display:block}
+.um-header{padding:14px 16px;background:var(--surface2);border-bottom:1px solid var(--border)}
+.um-header .um-name{font-size:14px;font-weight:700}
+.um-header .um-email{font-size:11px;color:var(--muted)}
+.um-header .um-badge{display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:10px}
+.um-header .um-badge.firebase{background:var(--accent-light);color:var(--accent)}
+.um-header .um-badge.demo{background:var(--purple-light);color:var(--purple)}
+.um-item{padding:11px 16px;font-size:13px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:8px;transition:var(--transition)}
+.um-item:hover{background:var(--surface2)}
+.um-item.danger{color:var(--danger)}
+.um-divider{height:1px;background:var(--border)}
+
+/* ─── NOTIF PANEL ─── */
+.notif-panel{position:fixed;top:68px;right:58px;width:300px;max-height:400px;overflow-y:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-md);z-index:500;display:none;animation:fadeIn .15s ease;}
+.notif-panel.open{display:block}
+.np-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.np-header span{font-size:13px;font-weight:700}
+.np-clear{font-size:11px;color:var(--accent);cursor:pointer;font-weight:600}
+.notif-item{padding:12px 16px;border-bottom:1px solid var(--border);animation:slideIn .15s ease}
+.notif-item:last-child{border-bottom:none}
+.ni-title{font-size:13px;font-weight:600;margin-bottom:2px}
+.ni-body{font-size:11px;color:var(--muted)}
+.ni-time{font-size:10px;color:var(--muted);margin-top:4px;font-family:var(--mono)}
+.np-empty{padding:24px;text-align:center;color:var(--muted);font-size:13px}
+
+/* ─── AI IMPORT ─── */
+.ai-import-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:24px;text-align:center;background:var(--surface2);cursor:pointer;transition:var(--transition);margin-bottom:14px;position:relative;overflow:hidden;}
+.ai-import-zone:hover,.ai-import-zone.drag-over{border-color:var(--accent);background:var(--accent-light)}
+.ai-import-zone .upload-icon{font-size:32px;margin-bottom:8px}
+.ai-import-zone h3{font-size:14px;font-weight:700;margin-bottom:4px}
+.ai-import-zone p{font-size:12px;color:var(--muted)}
+.ai-import-zone input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ai-result-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:14px;display:none;}
+.ai-result-box.show{display:block}
+.ai-result-header{font-size:13px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.ai-result-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--surface2);border-radius:8px;margin-bottom:6px;font-size:13px;}
+.ai-result-item input[type="checkbox"]{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+.ari-time{font-family:var(--mono);font-size:11px;color:var(--accent2);background:var(--accent2-light);padding:2px 6px;border-radius:4px}
+.ari-cat{font-size:11px;padding:2px 7px;border-radius:10px;font-weight:600}
+.ai-thinking{text-align:center;padding:20px;color:var(--muted)}
+.ai-thinking .spin{display:inline-block;font-size:24px;animation:spin 1s linear infinite}
+
+/* ─── ALARM ─── */
+.alarm-chip{display:inline-flex;align-items:center;gap:4px;background:var(--amber-light);color:var(--amber);font-size:10px;font-weight:700;padding:2px 7px;border-radius:20px;font-family:var(--mono);}
+.alarm-pulse{width:6px;height:6px;border-radius:50%;background:var(--amber);animation:pulse 1.5s ease infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+
+/* ─── SETTINGS ─── */
+.settings-section{margin-bottom:24px}
+.settings-section h3{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px}
+.settings-row{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.sr-label{font-size:14px;font-weight:500}
+.sr-sub{font-size:11px;color:var(--muted);margin-top:2px}
+.toggle{position:relative;width:44px;height:24px;flex-shrink:0}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{position:absolute;inset:0;background:var(--border);border-radius:12px;cursor:pointer;transition:var(--transition)}
+.toggle-slider::before{content:'';position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;left:3px;top:3px;transition:var(--transition);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.toggle input:checked+.toggle-slider{background:var(--accent)}
+.toggle input:checked+.toggle-slider::before{transform:translateX(20px)}
+
+/* ─── INSTALL ─── */
+.install-step{display:flex;align-items:flex-start;gap:12px;margin-bottom:12px}
+.install-step-num{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.install-step-text{font-size:13px;color:var(--text);line-height:1.5}
+.install-step-text strong{font-weight:700}
+.browser-tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.browser-tab{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:600;background:var(--surface);border:1.5px solid var(--border);color:var(--muted);transition:var(--transition);cursor:pointer;}
+.browser-tab.active{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+.pwa-banner{background:linear-gradient(135deg,var(--accent-light),var(--accent2-light));border:1px solid var(--accent);border-radius:var(--radius);padding:14px 16px;margin-bottom:14px;display:flex;align-items:center;gap:12px}
+.pwa-banner .pb-icon{font-size:28px;flex-shrink:0}
+.pwa-banner .pb-text{flex:1}
+.pwa-banner .pb-title{font-size:13px;font-weight:700;margin-bottom:2px}
+.pwa-banner .pb-sub{font-size:11px;color:var(--muted)}
+
+/* Firebase info card */
+.firebase-card{background:linear-gradient(135deg,rgba(27,158,117,.08),rgba(41,121,212,.08));border:1px solid var(--accent);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.firebase-card .fc-title{font-size:14px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.firebase-card .fc-body{font-size:12px;color:var(--muted);line-height:1.6}
+.firebase-card .fc-status{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;margin-top:8px;padding:4px 10px;border-radius:20px}
+.firebase-card .fc-status.on{background:var(--accent-light);color:var(--accent)}
+.firebase-card .fc-status.off{background:var(--amber-light);color:var(--amber)}
+.firebase-card .fc-status.demo{background:var(--purple-light);color:var(--purple)}
+
+@media(max-width:480px){
+  main{padding:12px}
+  .metric-val{font-size:18px}
+  .header-title h1{font-size:13px}
+  .wc-balance{font-size:20px}
+}
+</style>
+</head>
+<body>
+
+<!-- ─── FIREBASE CONFIG GUIDE (shown if not configured) ─── -->
+<div id="firebase-config-banner">
+  <div class="fcb-box">
+    <div class="fcb-icon">🔥</div>
+    <div class="fcb-title">Firebase Setup Required</div>
+    <div class="fcb-sub">To use real Firebase authentication and cross-device sync, you need to connect your own Firebase project. It's free and takes 3 minutes!</div>
+    <div class="fcb-steps">
+      <div class="fcb-step">
+        <div class="fcb-step-num">1</div>
+        <div class="fcb-step-text">Go to <strong>console.firebase.google.com</strong> → Create a new project</div>
+      </div>
+      <div class="fcb-step">
+        <div class="fcb-step-num">2</div>
+        <div class="fcb-step-text">Enable <strong>Authentication → Email/Password</strong> sign-in method</div>
+      </div>
+      <div class="fcb-step">
+        <div class="fcb-step-num">3</div>
+        <div class="fcb-step-text">Enable <strong>Firestore Database</strong> → Start in test mode</div>
+      </div>
+      <div class="fcb-step">
+        <div class="fcb-step-num">4</div>
+        <div class="fcb-step-text">Go to <strong>Project Settings → Your Apps → Web</strong>, copy your config and paste it in this file replacing the <code style="color:#4ade80">firebaseConfig</code> object:</div>
+      </div>
+      <div class="fcb-code">const firebaseConfig = {<br>
+&nbsp;&nbsp;apiKey: "YOUR_API_KEY",<br>
+&nbsp;&nbsp;authDomain: "your-project.firebaseapp.com",<br>
+&nbsp;&nbsp;projectId: "your-project-id",<br>
+&nbsp;&nbsp;storageBucket: "your-project.appspot.com",<br>
+&nbsp;&nbsp;messagingSenderId: "YOUR_SENDER_ID",<br>
+&nbsp;&nbsp;appId: "YOUR_APP_ID"<br>
+};</div>
+      <div class="fcb-step" style="margin-top:16px">
+        <div class="fcb-step-num">5</div>
+        <div class="fcb-step-text">Add this <strong>Firestore Security Rule</strong> in your Firebase console:<br>
+          <div class="fcb-code">rules_version = '2';<br>service cloud.firestore {<br>&nbsp;&nbsp;match /databases/{db}/documents {<br>&nbsp;&nbsp;&nbsp;&nbsp;match /users/{uid}/{doc=**} {<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;allow read, write: if request.auth.uid == uid;<br>&nbsp;&nbsp;&nbsp;&nbsp;}<br>&nbsp;&nbsp;}<br>}</div>
+        </div>
+      </div>
+    </div>
+    <div class="fcb-or">or try demo mode first</div>
+    <button class="fcb-demo-btn" onclick="startDemoMode()">🎮 Continue in Demo Mode (local storage only)</button>
+  </div>
+</div>
+
+<!-- ─── LOGIN ─── -->
+<div id="login-screen" style="display:none">
+  <div class="login-box">
+    <div class="login-logo">
+      <div class="lg-icon">📊</div>
+      <h1>Study & Finance</h1>
+      <p>Your personal tracker · syncs everywhere</p>
+      <div class="login-mode-badge" id="auth-mode-badge">🔥 Firebase Auth</div>
+    </div>
+    <div class="login-tabs">
+      <button class="login-tab active" id="lt-signin" onclick="showAuthTab('signin')">Sign In</button>
+      <button class="login-tab" id="lt-signup" onclick="showAuthTab('signup')">Sign Up</button>
+    </div>
+    <div id="auth-form">
+      <div class="login-field" id="auth-name-field" style="display:none">
+        <label>Display Name</label>
+        <input type="text" id="auth-name" placeholder="Your name" autocomplete="name">
+      </div>
+      <div class="login-field">
+        <label>Email</label>
+        <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="login-field">
+        <label>Password</label>
+        <input type="password" id="auth-password" placeholder="Min 6 characters" autocomplete="current-password">
+      </div>
+      <div class="login-field" id="auth-confirm-field" style="display:none">
+        <label>Confirm Password</label>
+        <input type="password" id="auth-confirm" placeholder="Confirm your password">
+      </div>
+      <button class="login-btn" id="auth-btn" onclick="handleAuth()">
+        <span id="auth-btn-text">Sign In</span>
+        <span id="auth-btn-spinner" style="display:none" class="login-spinner"></span>
+      </button>
+      <div class="login-err" id="auth-err"></div>
+    </div>
+    <div class="login-hint" id="demo-hint" style="display:none">
+      💡 <strong>Demo Mode:</strong> Data is stored locally on this device only. For real cross-device sync, set up Firebase (see the guide on first load).
+    </div>
+  </div>
+</div>
+
+<!-- ─── APP ─── -->
+<div id="app">
+
+<header class="header">
+  <div class="header-title">
+    <div class="icon">📊</div>
+    <h1>Study & Finance</h1>
+  </div>
+  <div class="header-right">
+    <div class="header-clock">
+      <div class="clock" id="clock">—</div>
+      <div class="date-label" id="dateLabel">—</div>
+    </div>
+    <div id="sync-status-pill" class="sync-pill connected" title="Sync status">
+      <div class="sync-pulse"></div>
+      <span id="sync-pill-label">Synced</span>
+    </div>
+    <button class="notif-btn" onclick="toggleNotifPanel()" title="Notifications">
+      🔔<span class="notif-badge" id="notif-badge">0</span>
+    </button>
+    <div class="user-badge" onclick="toggleUserMenu()">
+      <div class="ub-avatar" id="user-avatar-hdr">?</div>
+      <span class="ub-name" id="user-name-hdr">User</span>
+    </div>
+  </div>
+</header>
+
+<div class="notif-panel" id="notif-panel">
+  <div class="np-header"><span>🔔 Notifications</span><span class="np-clear" onclick="clearNotifications()">Clear all</span></div>
+  <div id="notif-list"><div class="np-empty">No notifications yet</div></div>
+</div>
+
+<div class="user-menu" id="user-menu">
+  <div class="um-header">
+    <div class="um-name" id="um-name">User</div>
+    <div class="um-email" id="um-email">Loading…</div>
+    <div class="um-badge firebase" id="um-mode-badge">🔥 Firebase</div>
+  </div>
+  <div class="um-item" onclick="switchTab('settings',document.querySelectorAll('.nav-btn')[4]);toggleUserMenu()">⚙️ Settings</div>
+  <div class="um-item" onclick="showChangePwModal();toggleUserMenu()">🔑 Change Password</div>
+  <div class="um-divider"></div>
+  <div class="um-item danger" onclick="logout()">🚪 Sign Out</div>
+</div>
+
+<nav class="nav">
+  <button class="nav-btn active" onclick="switchTab('overview',this)"><span class="nb-icon">🏠</span>Overview</button>
+  <button class="nav-btn" onclick="switchTab('routine',this)"><span class="nb-icon">📅</span>Routine</button>
+  <button class="nav-btn" onclick="switchTab('study',this)"><span class="nb-icon">📚</span>Study</button>
+  <button class="nav-btn" onclick="switchTab('finance',this)"><span class="nb-icon">💰</span>Finance</button>
+  <button class="nav-btn" onclick="switchTab('settings',this)"><span class="nb-icon">⚙️</span>Settings</button>
+</nav>
+
+<main>
+
+<!-- OVERVIEW TAB -->
+<div id="tab-overview" class="tab active">
+  <div id="sync-banner-ov"></div>
+  <div class="metric-grid" id="ov-metrics"></div>
+  <div class="wallet-grid" id="ov-wallet-grid"></div>
+  <div class="charts-grid">
+    <div class="chart-wrap"><div class="chart-title">Study — last 7 days</div><canvas id="ov-study-chart" height="140"></canvas></div>
+    <div class="chart-wrap"><div class="chart-title">Savings progress</div><canvas id="ov-save-chart" height="140"></canvas></div>
+  </div>
+  <div class="chart-wrap"><div class="chart-title">Finance by category</div><canvas id="ov-fin-chart" height="120"></canvas></div>
+  <div class="chart-wrap" style="margin-top:12px"><div class="chart-title">Loan overview</div><canvas id="ov-loan-chart" height="100"></canvas></div>
+</div>
+
+<!-- ROUTINE TAB -->
+<div id="tab-routine" class="tab">
+  <div class="day-strip" id="day-strip"></div>
+  <div class="card-sm" style="margin-bottom:10px">
+    <div style="font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600">Progress</div>
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <span style="font-size:13px" id="routine-progress-label">0/0</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="routine-progress-fill" style="width:0%"></div></div>
+  </div>
+  <div class="card" style="margin-bottom:14px">
+    <div style="font-size:13px;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:6px">
+      🤖 AI Routine Import
+      <span style="font-size:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;padding:2px 8px;border-radius:10px;font-weight:700">AI</span>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Upload your Excel routine file and AI will read and import it automatically.</div>
+    <div class="ai-import-zone" id="import-zone" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+      <input type="file" accept=".xlsx,.xls,.csv" onchange="handleFileUpload(event)" id="file-input">
+      <div class="upload-icon">📂</div>
+      <h3>Drop Excel / CSV file here</h3>
+      <p>or tap to browse · .xlsx, .xls, .csv supported</p>
+    </div>
+    <div class="ai-result-box" id="ai-result-box">
+      <div class="ai-result-header">✅ AI found these activities — select to import:</div>
+      <div id="ai-result-items"></div>
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="btn btn-primary" onclick="importSelected()" style="flex:1;justify-content:center">Import Selected</button>
+        <button class="btn btn-secondary" onclick="cancelImport()">Cancel</button>
+      </div>
+    </div>
+  </div>
+  <div class="input-row" id="routine-add-row">
+    <div class="input-group" style="flex:2;min-width:120px">
+      <label>Activity</label>
+      <input class="inp" id="act-name" placeholder="e.g. Morning walk" style="width:100%">
+    </div>
+    <div class="input-group">
+      <label>Start</label>
+      <input class="inp" id="act-start" placeholder="08:00" style="width:72px">
+    </div>
+    <div class="input-group">
+      <label>End</label>
+      <input class="inp" id="act-end" placeholder="09:00" style="width:72px">
+    </div>
+    <div class="input-group">
+      <label>Category</label>
+      <select class="sel" id="act-cat">
+        <option value="study">Study</option>
+        <option value="health">Health</option>
+        <option value="finance">Finance</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" onclick="addActivity()">+ Add</button>
+  </div>
+  <div class="list-items" id="act-list"></div>
+</div>
+
+<!-- STUDY TAB -->
+<div id="tab-study" class="tab">
+  <div class="metric-grid" id="study-metrics"></div>
+  <div class="input-row">
+    <div class="input-group" style="flex:2;min-width:120px">
+      <label>Subject</label>
+      <input class="inp" id="study-subj" placeholder="e.g. Physics" style="width:100%">
+    </div>
+    <div class="input-group">
+      <label>Hours</label>
+      <input class="inp" id="study-hours" type="number" min="0.5" step="0.5" placeholder="2.0" style="width:70px">
+    </div>
+    <button class="btn btn-blue" onclick="addStudy()">+ Log</button>
+  </div>
+  <div class="charts-grid">
+    <div class="chart-wrap"><div class="chart-title">Hours by subject</div><canvas id="study-bar-chart" height="150"></canvas></div>
+    <div class="chart-wrap"><div class="chart-title">Subject split</div><canvas id="study-pie-chart" height="150"></canvas></div>
+  </div>
+  <div class="section-title">Session Log</div>
+  <div class="scroll-list" id="study-list"></div>
+</div>
+
+<!-- FINANCE TAB -->
+<div id="tab-finance" class="tab">
+  <div class="metric-grid" id="fin-metrics"></div>
+
+  <div class="section-title" style="margin-top:0">📱 Mobile Wallets
+    <span style="font-size:10px;font-weight:600;color:var(--accent);background:var(--accent-light);padding:2px 8px;border-radius:10px;margin-left:6px" id="wallet-sync-badge">LIVE SYNC ON</span>
+  </div>
+  <div id="wallet-sync-banner"></div>
+  <div class="wallet-grid">
+    <div class="wallet-card bkash" onclick="openWalletModal('bkash')">
+      <button class="wc-edit-btn" onclick="event.stopPropagation();openWalletModal('bkash')">Edit ✏️</button>
+      <div class="wc-logo">💗</div>
+      <div class="wc-name">bKash</div>
+      <div class="wc-balance" id="bkash-balance">৳0</div>
+      <div class="wc-sub">Current balance</div>
+      <div class="wc-updated" id="bkash-updated">Not set</div>
+      <div id="bkash-sync-status" class="wc-sync-badge"></div>
+    </div>
+    <div class="wallet-card nagad" onclick="openWalletModal('nagad')">
+      <button class="wc-edit-btn" onclick="event.stopPropagation();openWalletModal('nagad')">Edit ✏️</button>
+      <div class="wc-logo">🟠</div>
+      <div class="wc-name">Nagad</div>
+      <div class="wc-balance" id="nagad-balance">৳0</div>
+      <div class="wc-sub">Current balance</div>
+      <div class="wc-updated" id="nagad-updated">Not set</div>
+      <div id="nagad-sync-status" class="wc-sync-badge"></div>
+    </div>
+  </div>
+  <div class="wallet-total-bar">
+    <div><div class="wtb-label">Total Mobile Wallet</div><div style="font-size:10px;color:var(--muted)" id="wallet-last-sync-time"></div></div>
+    <div class="wtb-val" id="wallet-total">৳0</div>
+  </div>
+
+  <div style="margin-bottom:16px">
+    <div style="font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between">
+      <span>RECENT WALLET ACTIVITY</span>
+      <button class="btn btn-secondary" style="padding:4px 10px;font-size:11px" onclick="openWalletTxModal()">+ Log</button>
+    </div>
+    <div class="wallet-tx-list" id="wallet-tx-list"></div>
+  </div>
+
+  <div class="loan-summary">
+    <div class="loan-card give"><div class="lc-label">💸 Loans Given</div><div class="lc-val" id="loan-give-total">৳0</div><div class="lc-sub" id="loan-give-pending">0 pending</div></div>
+    <div class="loan-card take"><div class="lc-label">🤝 Loans Taken</div><div class="lc-val" id="loan-take-total">৳0</div><div class="lc-sub" id="loan-take-pending">0 pending</div></div>
+  </div>
+  <div class="input-row" style="margin-bottom:10px">
+    <div class="input-group" style="flex:1"><label>Savings target ৳</label><input class="inp" id="saving-target" type="number" placeholder="10000" style="width:100%"></div>
+    <button class="btn btn-secondary" onclick="setSavingTarget()">Set target</button>
+  </div>
+  <div class="fin-tabs">
+    <button class="fin-tab t-all active" onclick="setFinTab('all',this)">All</button>
+    <button class="fin-tab t-income" onclick="setFinTab('income',this)">Income</button>
+    <button class="fin-tab t-expense" onclick="setFinTab('expense',this)">Expense</button>
+    <button class="fin-tab t-saving" onclick="setFinTab('saving',this)">Saving</button>
+    <button class="fin-tab t-loangive" onclick="setFinTab('loan_give',this)">Loan Given</button>
+    <button class="fin-tab t-loantake" onclick="setFinTab('loan_take',this)">Loan Taken</button>
+  </div>
+  <button class="btn btn-primary" style="margin-bottom:14px;width:100%;justify-content:center" onclick="openFinModal()">+ Add Transaction</button>
+  <div class="charts-grid" id="fin-chart-area">
+    <div class="chart-wrap"><div class="chart-title">Income vs Expense by category</div><canvas id="fin-cat-chart" height="150"></canvas></div>
+    <div class="chart-wrap"><div class="chart-title">Savings progress</div><canvas id="fin-save-chart" height="150"></canvas></div>
+  </div>
+  <div class="section-title">Transaction Log</div>
+  <div class="scroll-list" id="fin-list"></div>
+</div>
+
+<!-- SETTINGS TAB -->
+<div id="tab-settings" class="tab">
+
+  <div class="settings-section">
+    <h3>🔥 Firebase / Account</h3>
+    <div class="firebase-card">
+      <div class="fc-title">
+        <span id="set-firebase-icon">🔥</span>
+        <span id="set-firebase-title">Firebase Authentication</span>
+      </div>
+      <div class="fc-body" id="set-firebase-body">Loading…</div>
+      <div class="fc-status on" id="set-firebase-status">● Active</div>
+    </div>
+    <div class="settings-row">
+      <div><div class="sr-label" id="set-email">Email</div><div class="sr-sub">Logged in as</div></div>
+    </div>
+    <div class="settings-row" style="cursor:pointer" onclick="showChangePwModal()">
+      <div><div class="sr-label">Change Password</div><div class="sr-sub">Update your login password</div></div>
+      <span style="color:var(--muted)">›</span>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <h3>☁️ Real-Time Sync</h3>
+    <div class="card">
+      <div style="font-size:14px;font-weight:700;margin-bottom:6px">Cross-device real-time sync</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.6" id="sync-description">Your data is synced in real time via Firebase Firestore. Open this app on any device with the same account and your data appears instantly — including bKash & Nagad balances.</div>
+      <div id="sync-settings-status"></div>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <h3>📲 Install as App</h3>
+    <div class="card">
+      <div style="font-size:14px;font-weight:600;margin-bottom:12px">Install on your device</div>
+      <div class="browser-tabs" id="install-browser-tabs">
+        <button class="browser-tab active" onclick="showInstallGuide('chrome',this)">Chrome</button>
+        <button class="browser-tab" onclick="showInstallGuide('edge',this)">Edge</button>
+        <button class="browser-tab" onclick="showInstallGuide('safari',this)">Safari (iOS)</button>
+        <button class="browser-tab" onclick="showInstallGuide('android',this)">Android</button>
+      </div>
+      <div id="install-guide-content"></div>
+      <button class="btn btn-primary" id="install-btn" onclick="installPWA()" style="display:none;width:100%;justify-content:center;margin-top:12px">📲 Install Now</button>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <h3>🔔 Notifications & Alarms</h3>
+    <div class="settings-row">
+      <div><div class="sr-label">Push Notifications</div><div class="sr-sub" id="notif-perm-status">Status unknown</div></div>
+      <button class="btn btn-primary" id="notif-enable-btn" onclick="requestNotifPermission()" style="padding:6px 12px;font-size:12px">Enable</button>
+    </div>
+    <div class="settings-row">
+      <div><div class="sr-label">Routine Alarms</div><div class="sr-sub">Get notified before each activity</div></div>
+      <label class="toggle"><input type="checkbox" id="alarm-toggle" onchange="saveSettings()" checked><span class="toggle-slider"></span></label>
+    </div>
+    <div class="settings-row">
+      <div><div class="sr-label">Advance Notice</div><div class="sr-sub">Minutes before activity starts</div></div>
+      <select class="sel" id="alarm-advance" onchange="saveSettings()" style="width:80px">
+        <option value="0">0 min</option>
+        <option value="5" selected>5 min</option>
+        <option value="10">10 min</option>
+        <option value="15">15 min</option>
+        <option value="30">30 min</option>
+      </select>
+    </div>
+    <div class="settings-row">
+      <div><div class="sr-label">Sound Alerts</div></div>
+      <label class="toggle"><input type="checkbox" id="sound-toggle" onchange="saveSettings()" checked><span class="toggle-slider"></span></label>
+    </div>
+    <button class="btn btn-secondary" onclick="testAlarm()" style="width:100%;justify-content:center;margin-top:4px">🔔 Test Alarm</button>
+  </div>
+
+  <div class="settings-section">
+    <h3>🤖 AI Features</h3>
+    <div class="settings-row">
+      <div><div class="sr-label">AI Routine Parser</div><div class="sr-sub">Uses Claude AI to read Excel files</div></div>
+      <span style="font-size:11px;background:var(--accent-light);color:var(--accent);padding:3px 8px;border-radius:10px;font-weight:700">Active</span>
+    </div>
+  </div>
+
+  <div class="settings-section">
+    <h3>🗑️ Data</h3>
+    <div class="settings-row" style="cursor:pointer" onclick="exportData()">
+      <div><div class="sr-label">Export Data</div><div class="sr-sub">Download your data as JSON</div></div>
+      <span style="color:var(--muted)">↓</span>
+    </div>
+    <div class="settings-row" style="cursor:pointer" onclick="importDataFile()">
+      <div><div class="sr-label">Import Data</div><div class="sr-sub">Restore from a JSON backup</div></div>
+      <span style="color:var(--muted)">↑</span>
+    </div>
+    <input type="file" id="import-json-file" accept=".json" style="display:none" onchange="doImportData(event)">
+    <button class="btn btn-danger" style="width:100%;justify-content:center;margin-top:8px" onclick="confirmClearData()">🗑️ Clear All My Data</button>
+  </div>
+</div>
+
+</main>
+<div class="toast" id="toast"></div>
+
+<!-- Finance Modal -->
+<div class="modal-bg" id="fin-modal" onclick="closeFinModal(event)">
+  <div class="modal">
+    <div class="modal-title">Add Transaction <button class="btn-icon" onclick="closeFinModalDirect()">✕</button></div>
+    <div class="modal-fields">
+      <div class="field"><label>Description</label><input class="inp" id="fin-desc" placeholder="e.g. Grocery"></div>
+      <div class="field"><label>Amount (৳)</label><input class="inp" id="fin-amt" type="number" placeholder="500"></div>
+      <div class="field"><label>Type</label>
+        <select class="sel" id="fin-type" onchange="onFinTypeChange()">
+          <option value="income">Income</option><option value="expense" selected>Expense</option>
+          <option value="saving">Saving</option><option value="loan_give">Loan Given</option><option value="loan_take">Loan Taken</option>
+        </select>
+      </div>
+      <div class="field" id="fin-cat-field"><label>Category</label>
+        <select class="sel" id="fin-cat"><option>Food</option><option>Transport</option><option>Education</option><option>Entertainment</option><option>Bills</option><option>Other</option></select>
+      </div>
+      <div id="loan-extra" style="display:none">
+        <div class="field" style="margin-bottom:0"><label>Person name</label><input class="inp" id="loan-person" placeholder="e.g. Rahim Bhai"></div>
+        <div class="field" style="margin-top:10px"><label>Due date (optional)</label><input class="inp" id="loan-due" type="date"></div>
+        <div class="field" style="margin-top:10px"><label>Note</label><input class="inp" id="loan-note" placeholder="Optional note"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeFinModalDirect()">Cancel</button>
+      <button class="btn btn-primary" onclick="addFin()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- Wallet Balance Modal -->
+<div class="modal-bg" id="wallet-modal" onclick="closeWalletModal(event)">
+  <div class="modal">
+    <div class="modal-title"><span id="wallet-modal-title">Update Balance</span> <button class="btn-icon" onclick="document.getElementById('wallet-modal').classList.remove('open')">✕</button></div>
+    <div class="modal-fields">
+      <div class="field"><label>Current Balance (৳)</label><input class="inp" id="wallet-balance-inp" type="number" placeholder="0" min="0"></div>
+      <div class="field"><label>Note (optional)</label><input class="inp" id="wallet-note-inp" placeholder="e.g. After salary received"></div>
+    </div>
+    <div style="background:var(--accent-light);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--text);margin-top:10px">
+      ☁️ <strong>Auto-synced:</strong> This balance syncs to all your devices instantly.
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="document.getElementById('wallet-modal').classList.remove('open')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveWalletBalance()">Update Balance</button>
+    </div>
+  </div>
+</div>
+
+<!-- Wallet Transaction Modal -->
+<div class="modal-bg" id="wallet-tx-modal" onclick="closeWalletTxModal(event)">
+  <div class="modal">
+    <div class="modal-title">Log Wallet Transaction <button class="btn-icon" onclick="document.getElementById('wallet-tx-modal').classList.remove('open')">✕</button></div>
+    <div class="modal-fields">
+      <div class="field"><label>Wallet</label>
+        <select class="sel" id="wtx-wallet"><option value="bkash">bKash</option><option value="nagad">Nagad</option></select>
+      </div>
+      <div class="field"><label>Type</label>
+        <select class="sel" id="wtx-type"><option value="in">Received (+)</option><option value="out">Sent/Paid (-)</option></select>
+      </div>
+      <div class="field"><label>Amount (৳)</label><input class="inp" id="wtx-amt" type="number" placeholder="500" min="1"></div>
+      <div class="field"><label>Description</label><input class="inp" id="wtx-desc" placeholder="e.g. Received from Rahim"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="document.getElementById('wallet-tx-modal').classList.remove('open')">Cancel</button>
+      <button class="btn btn-primary" onclick="addWalletTx()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- Change Password Modal -->
+<div class="modal-bg" id="chpw-modal" onclick="closeChPwModal(event)">
+  <div class="modal">
+    <div class="modal-title">Change Password <button class="btn-icon" onclick="document.getElementById('chpw-modal').classList.remove('open')">✕</button></div>
+    <div id="chpw-firebase-section">
+      <div class="modal-fields">
+        <div class="field"><label>Current Password</label><input class="inp" type="password" id="chpw-current" placeholder="Current password"></div>
+        <div class="field"><label>New Password</label><input class="inp" type="password" id="chpw-new" placeholder="Min 6 characters"></div>
+        <div class="field"><label>Confirm New Password</label><input class="inp" type="password" id="chpw-confirm" placeholder="Confirm new password"></div>
+      </div>
+      <div class="login-err" id="chpw-err" style="margin-top:8px"></div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="document.getElementById('chpw-modal').classList.remove('open')">Cancel</button>
+        <button class="btn btn-primary" onclick="changePassword()">Update</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end #app -->
+
+<script>
+// ═══════════════════════════════════════════════════════
+// PWA SETUP
+// ═══════════════════════════════════════════════════════
+(function setupPWA(){
+  const swCode=`self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.open('sft-v2').then(cache=>cache.match(e.request).then(cached=>{const fresh=fetch(e.request).then(r=>{cache.put(e.request,r.clone());return r;}).catch(()=>cached);return cached||fresh;})));});`;
+  if('serviceWorker' in navigator){const blob=new Blob([swCode],{type:'application/javascript'});navigator.serviceWorker.register(URL.createObjectURL(blob),{scope:'./'}).catch(()=>{});}
+  const manifest={name:"Study & Finance Tracker",short_name:"SFTracker",start_url:location.href,display:"standalone",background_color:"#F0EEE9",theme_color:"#1B9E75",icons:[{src:"data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%231B9E75'/><text y='130' x='28' font-size='120'>📊</text></svg>",sizes:"192x192",type:"image/svg+xml"}]};
+  const mblob=new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'});const mlink=document.createElement('link');mlink.rel='manifest';mlink.href=URL.createObjectURL(mblob);document.head.appendChild(mlink);
+})();
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;const btn=document.getElementById('install-btn');if(btn)btn.style.display='flex';});
+function installPWA(){if(deferredInstall){deferredInstall.prompt();deferredInstall.userChoice.then(r=>{if(r.outcome==='accepted')toast('✅ App installed!');deferredInstall=null;document.getElementById('install-btn').style.display='none';});}else toast('Use browser menu to install (see guide)');}
+
+// ═══════════════════════════════════════════════════════
+// AUTH & SYNC ENGINE
+// ═══════════════════════════════════════════════════════
+let MODE = 'loading'; // 'firebase' | 'demo'
+let currentUser = null; // Firebase user object or demo object
+let fbAuth = null, fbDb = null, fbModules = null;
+let unsubscribeSnapshot = null; // Firestore real-time listener
+let DEMO_USERS_KEY = 'sft_demo_users_v1';
+let DEMO_SESSION_KEY = 'sft_demo_session_v1';
+let lastSyncTime = null;
+let isSaving = false;
+let saveQueue = null;
+
+// Wait for Firebase module to load
+document.addEventListener('firebase-ready', initApp);
+// Fallback if firebase fails to load
+setTimeout(()=>{ if(!window._firebaseReady) { console.warn('Firebase module failed to load'); startDemoMode(); } }, 5000);
+
+function initApp() {
+  const fb = window._firebase;
+  fbModules = window._fbModules;
+  if (!fb || !fb.FIREBASE_CONFIGURED) {
+    // Show config guide
+    document.getElementById('firebase-config-banner').classList.add('show');
+    return;
+  }
+  MODE = 'firebase';
+  fbAuth = fb.auth;
+  fbDb = fb.db;
+  // Listen for auth state changes
+  fbModules.onAuthStateChanged(fbAuth, (user) => {
+    if (user) {
+      currentUser = user;
+      hideLogin();
+      startFirebaseApp(user);
+    } else {
+      showLogin('firebase');
+    }
+  });
+}
+
+function startDemoMode() {
+  document.getElementById('firebase-config-banner').classList.remove('show');
+  MODE = 'demo';
+  // Check demo session
+  try {
+    const sess = JSON.parse(localStorage.getItem(DEMO_SESSION_KEY));
+    if (sess && sess.uid) {
+      const users = getDemoUsers();
+      if (users[sess.uid]) {
+        currentUser = { uid: sess.uid, email: users[sess.uid].email, displayName: users[sess.uid].name, _demo: true };
+        hideLogin();
+        startDemoApp();
+        return;
+      }
+    }
+  } catch(e){}
+  showLogin('demo');
+}
+
+function showLogin(mode) {
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+  const badge = document.getElementById('auth-mode-badge');
+  const hint = document.getElementById('demo-hint');
+  if (mode === 'demo') {
+    badge.className = 'login-mode-badge demo';
+    badge.textContent = '🎮 Demo Mode (local storage)';
+    hint.style.display = 'block';
+  } else {
+    badge.className = 'login-mode-badge firebase';
+    badge.textContent = '🔥 Firebase Auth';
+    hint.style.display = 'none';
+  }
+}
+
+function hideLogin() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+}
+
+// ─── FIREBASE AUTH ───────────────────────────────────────
+async function handleAuth() {
+  if (MODE === 'demo') { handleDemoAuth(); return; }
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const isSignup = document.getElementById('auth-btn-text').textContent.includes('Create');
+  const errEl = document.getElementById('auth-err');
+  if (!email || !password) { showErr(errEl, 'Fill in all fields'); return; }
+  setAuthLoading(true);
+  try {
+    if (isSignup) {
+      const confirm = document.getElementById('auth-confirm').value;
+      if (password !== confirm) { showErr(errEl, 'Passwords do not match'); setAuthLoading(false); return; }
+      const cred = await fbModules.createUserWithEmailAndPassword(fbAuth, email, password);
+      // Initialize user doc in Firestore
+      await initFirestoreUser(cred.user.uid);
+      toast('Account created! Welcome 🎉');
+    } else {
+      await fbModules.signInWithEmailAndPassword(fbAuth, email, password);
+      toast('Welcome back! ✓');
+    }
+  } catch (e) {
+    const msgs = {
+      'auth/user-not-found': 'No account with this email',
+      'auth/wrong-password': 'Incorrect password',
+      'auth/email-already-in-use': 'Email already registered — sign in instead',
+      'auth/invalid-email': 'Invalid email address',
+      'auth/weak-password': 'Password must be at least 6 characters',
+      'auth/too-many-requests': 'Too many attempts. Try again later',
+      'auth/network-request-failed': 'Network error. Check your connection',
+      'auth/invalid-credential': 'Invalid email or password',
+    };
+    showErr(errEl, msgs[e.code] || e.message || 'Authentication failed');
+    setAuthLoading(false);
+  }
+}
+
+async function initFirestoreUser(uid) {
+  const { doc, setDoc, getDoc, serverTimestamp } = fbModules;
+  const ref = doc(fbDb, 'users', uid, 'data', 'main');
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    await setDoc(ref, { ...defaultData(), _created: serverTimestamp() });
+  }
+}
+
+function setAuthLoading(on) {
+  document.getElementById('auth-btn').disabled = on;
+  document.getElementById('auth-btn-text').style.display = on ? 'none' : 'inline';
+  document.getElementById('auth-btn-spinner').style.display = on ? 'inline-block' : 'none';
+}
+
+async function logout() {
+  try {
+    // Unsubscribe Firestore listener
+    if (unsubscribeSnapshot) { unsubscribeSnapshot(); unsubscribeSnapshot = null; }
+    if (MODE === 'firebase' && fbAuth) {
+      await fbModules.signOut(fbAuth);
+    } else {
+      localStorage.removeItem(DEMO_SESSION_KEY);
+      currentUser = null;
+      hideLogin();
+      showLogin('demo');
+    }
+    D = null; currentUser = null;
+    clearAlarmTimers();
+    document.getElementById('app').style.display = 'none';
+    toast('Signed out');
+  } catch(e) { toast('Sign out failed'); }
+}
+
+function showAuthTab(t) {
+  const isSup = t === 'signup';
+  document.getElementById('lt-signin').className = 'login-tab' + (isSup ? '' : ' active');
+  document.getElementById('lt-signup').className = 'login-tab' + (isSup ? ' active' : '');
+  document.getElementById('auth-name-field').style.display = isSup && MODE === 'demo' ? 'block' : 'none';
+  document.getElementById('auth-confirm-field').style.display = isSup ? 'block' : 'none';
+  document.getElementById('auth-btn-text').textContent = isSup ? 'Create Account' : 'Sign In';
+  document.getElementById('auth-err').style.display = 'none';
+}
+
+async function changePassword() {
+  if (MODE === 'demo') { changeDemoPassword(); return; }
+  const cur = document.getElementById('chpw-current').value;
+  const nw = document.getElementById('chpw-new').value;
+  const cnf = document.getElementById('chpw-confirm').value;
+  const errEl = document.getElementById('chpw-err');
+  if (!cur || !nw) { showErr(errEl, 'Fill in all fields'); return; }
+  if (nw !== cnf) { showErr(errEl, 'Passwords do not match'); return; }
+  if (nw.length < 6) { showErr(errEl, 'Min 6 characters'); return; }
+  try {
+    const { EmailAuthProvider, reauthenticateWithCredential, updatePassword } = fbModules;
+    const cred = EmailAuthProvider.credential(currentUser.email, cur);
+    await reauthenticateWithCredential(currentUser, cred);
+    await updatePassword(currentUser, nw);
+    document.getElementById('chpw-modal').classList.remove('open');
+    toast('Password updated ✓');
+  } catch(e) {
+    const msgs = { 'auth/wrong-password': 'Current password incorrect', 'auth/requires-recent-login': 'Sign out and back in first' };
+    showErr(errEl, msgs[e.code] || 'Update failed');
+  }
+}
+
+// ─── FIREBASE FIRESTORE SYNC ──────────────────────────
+function startFirebaseApp(user) {
+  D = defaultData();
+  setupHeader(user.email, user.displayName || user.email.split('@')[0], 'firebase');
+  loadSettings();
+  tickClock(); setInterval(tickClock, 1000);
+  updateNotifStatus(); scheduleAlarms(); setInterval(scheduleAlarms, 60000);
+  showInstallGuide('chrome', null);
+  setSyncPill('syncing', 'Connecting…');
+  // Subscribe to real-time Firestore updates
+  const { doc, onSnapshot } = fbModules;
+  const ref = doc(fbDb, 'users', user.uid, 'data', 'main');
+  unsubscribeSnapshot = onSnapshot(ref, (snap) => {
+    if (snap.exists()) {
+      const remote = snap.data();
+      const prevBkash = D?.wallets?.bkash?.balance;
+      const prevNagad = D?.wallets?.nagad?.balance;
+      D = sanitizeData(remote);
+      lastSyncTime = Date.now();
+      setSyncPill('connected', 'Synced');
+      refreshAllViews();
+      // Notify on wallet balance changes from another device
+      if (prevBkash !== undefined && prevBkash !== D.wallets?.bkash?.balance)
+        addNotification('bKash Updated', `Balance synced: ৳${fmt(D.wallets.bkash.balance)}`);
+      if (prevNagad !== undefined && prevNagad !== D.wallets?.nagad?.balance)
+        addNotification('Nagad Updated', `Balance synced: ৳${fmt(D.wallets.nagad.balance)}`);
+    } else {
+      // First time user — create doc
+      initFirestoreUser(user.uid);
+    }
+    setSyncPill('connected', 'Synced');
+  }, (err) => {
+    console.error('Snapshot error:', err);
+    setSyncPill('offline', 'Offline');
+    toast('⚠️ Sync error — working offline');
+  });
+  renderOverview();
+  updateSyncSettingsUI();
+}
+
+async function saveToFirestore(skipLocal) {
+  if (!D || !currentUser || MODE !== 'firebase') return;
+  if (isSaving) { saveQueue = true; return; }
+  isSaving = true;
+  setSyncPill('syncing', 'Saving…');
+  try {
+    const { doc, setDoc, serverTimestamp } = fbModules;
+    const ref = doc(fbDb, 'users', currentUser.uid, 'data', 'main');
+    await setDoc(ref, { ...D, _updatedAt: serverTimestamp() });
+    setSyncPill('connected', 'Synced');
+  } catch(e) {
+    setSyncPill('offline', 'Offline');
+    console.error('Save failed:', e);
+    toast('⚠️ Could not save — will retry');
+  } finally {
+    isSaving = false;
+    if (saveQueue) { saveQueue = false; saveToFirestore(); }
+  }
+}
+
+// ─── DEMO MODE ────────────────────────────────────────
+function getDemoUsers() { try { return JSON.parse(localStorage.getItem(DEMO_USERS_KEY)) || {}; } catch { return {}; } }
+function saveDemoUsers(u) { localStorage.setItem(DEMO_USERS_KEY, JSON.stringify(u)); }
+function hashPass(s) { let h = 0; for (let i = 0; i < s.length; i++) { h = ((h << 5) - h) + s.charCodeAt(i); h |= 0; } return String(h); }
+function demoUserKey() { return `sft_data_v5_${currentUser.uid}`; }
+
+function handleDemoAuth() {
+  const isSup = document.getElementById('auth-btn-text').textContent.includes('Create');
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  const errEl = document.getElementById('auth-err');
+  if (!email || !password) { showErr(errEl, 'Fill in all fields'); return; }
+  const users = getDemoUsers();
+  const uid = 'demo_' + btoa(email).replace(/=/g,'');
+  if (isSup) {
+    if (users[uid]) { showErr(errEl, 'Email already registered'); return; }
+    const name = document.getElementById('auth-name').value.trim() || email.split('@')[0];
+    users[uid] = { email, name, hash: hashPass(password), created: Date.now() };
+    saveDemoUsers(users);
+  } else {
+    if (!users[uid]) { showErr(errEl, 'No account with this email'); return; }
+    if (users[uid].hash !== hashPass(password)) { showErr(errEl, 'Incorrect password'); return; }
+  }
+  currentUser = { uid, email, displayName: users[uid]?.name || email.split('@')[0], _demo: true };
+  localStorage.setItem(DEMO_SESSION_KEY, JSON.stringify({ uid, ts: Date.now() }));
+  hideLogin();
+  startDemoApp();
+  toast(isSup ? 'Account created! 🎉' : 'Welcome back! ✓');
+}
+
+function startDemoApp() {
+  const raw = localStorage.getItem(demoUserKey());
+  D = raw ? sanitizeData(JSON.parse(raw)) : defaultData();
+  setupHeader(currentUser.email, currentUser.displayName, 'demo');
+  loadSettings();
+  tickClock(); setInterval(tickClock, 1000);
+  updateNotifStatus(); scheduleAlarms(); setInterval(scheduleAlarms, 60000);
+  showInstallGuide('chrome', null);
+  setSyncPill('demo', 'Local only');
+  renderOverview();
+  updateSyncSettingsUI();
+}
+
+function changeDemoPassword() {
+  const cur = document.getElementById('chpw-current').value;
+  const nw = document.getElementById('chpw-new').value;
+  const cnf = document.getElementById('chpw-confirm').value;
+  const errEl = document.getElementById('chpw-err');
+  const users = getDemoUsers();
+  if (!currentUser || !users[currentUser.uid] || users[currentUser.uid].hash !== hashPass(cur)) { showErr(errEl, 'Current password incorrect'); return; }
+  if (nw.length < 6) { showErr(errEl, 'Min 6 characters'); return; }
+  if (nw !== cnf) { showErr(errEl, 'Passwords do not match'); return; }
+  users[currentUser.uid].hash = hashPass(nw);
+  saveDemoUsers(users);
+  document.getElementById('chpw-modal').classList.remove('open');
+  toast('Password updated ✓');
+}
+
+function showChangePwModal() { document.getElementById('chpw-modal').classList.add('open'); }
+function closeChPwModal(e) { if (e.target === document.getElementById('chpw-modal')) document.getElementById('chpw-modal').classList.remove('open'); }
+
+// ─── DATA LAYER ────────────────────────────────────────
+let D = null;
+
+function defaultData() {
+  return { activities:{0:[],1:[],2:[],3:[],4:[],5:[],6:[]}, study_log:[], fin_log:[], loan_log:[], wallet_tx:[], wallets:{bkash:{balance:0,updated:'',note:''},nagad:{balance:0,updated:'',note:''}}, saving_target:10000, next_id:1 };
+}
+
+function sanitizeData(d) {
+  if (!d) return defaultData();
+  if (!d.loan_log) d.loan_log = [];
+  if (!d.wallets) d.wallets = { bkash:{balance:0,updated:'',note:''}, nagad:{balance:0,updated:'',note:''} };
+  if (!d.wallet_tx) d.wallet_tx = [];
+  if (!d.activities) d.activities = {0:[],1:[],2:[],3:[],4:[],5:[],6:[]};
+  if (!d.study_log) d.study_log = [];
+  if (!d.fin_log) d.fin_log = [];
+  for (let i = 0; i < 7; i++) if (!d.activities[i]) d.activities[i] = [];
+  return d;
+}
+
+function save() {
+  if (!D) return;
+  if (MODE === 'firebase') {
+    // Debounce Firestore writes
+    clearTimeout(window._saveDebounce);
+    window._saveDebounce = setTimeout(() => saveToFirestore(), 800);
+  } else {
+    // Demo: save to localStorage
+    localStorage.setItem(demoUserKey(), JSON.stringify(D));
+    setSyncPill('demo', 'Saved locally');
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════════════
+function setupHeader(email, name, mode) {
+  const initials = (name || email || 'U').split(' ').map(w => w[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('user-avatar-hdr').textContent = initials;
+  document.getElementById('user-name-hdr').textContent = name || email.split('@')[0];
+  document.getElementById('um-name').textContent = name || email.split('@')[0];
+  document.getElementById('um-email').textContent = email;
+  const modeBadge = document.getElementById('um-mode-badge');
+  modeBadge.textContent = mode === 'firebase' ? '🔥 Firebase Sync' : '🎮 Demo Mode';
+  modeBadge.className = `um-badge ${mode}`;
+}
+
+function setSyncPill(status, label) {
+  const pill = document.getElementById('sync-status-pill');
+  const lbl = document.getElementById('sync-pill-label');
+  if (!pill) return;
+  pill.className = `sync-pill ${status}`;
+  lbl.textContent = label;
+}
+
+function updateSyncBannerOv() {
+  const el = document.getElementById('sync-banner-ov');
+  if (!el) return;
+  if (MODE === 'firebase') {
+    const t = lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'}) : 'Connecting…';
+    el.innerHTML = `<div class="sync-banner" style="margin-bottom:12px"><div class="sb-dot"></div><div class="sb-text">🔥 Firebase real-time sync active</div><div class="sb-time">${t}</div></div>`;
+  } else {
+    el.innerHTML = `<div class="sync-banner demo" style="margin-bottom:12px"><div class="sb-dot"></div><div class="sb-text">🎮 Demo mode — data saved locally only. <a href="#" onclick="window.location.reload()" style="color:var(--purple);font-weight:700">Set up Firebase</a> for cross-device sync.</div></div>`;
+  }
+}
+
+function updateWalletSyncBanner() {
+  const el = document.getElementById('wallet-sync-banner');
+  const badge = document.getElementById('wallet-sync-badge');
+  if (!el) return;
+  if (MODE === 'firebase') {
+    const t = lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'}) : '—';
+    el.innerHTML = `<div class="sync-banner" style="margin-bottom:12px"><div class="sb-dot"></div><div class="sb-text">Balances sync to all devices in real-time via Firebase</div><div class="sb-time">${t}</div></div>`;
+    if (badge) { badge.textContent = 'LIVE SYNC ON'; badge.style.background='var(--accent-light)'; badge.style.color='var(--accent)'; }
+    const lt = document.getElementById('wallet-last-sync-time');
+    if (lt) lt.textContent = lastSyncTime ? 'Last sync: ' + t : '';
+  } else {
+    el.innerHTML = `<div class="sync-banner demo" style="margin-bottom:12px"><div class="sb-dot"></div><div class="sb-text">Demo mode — balances saved locally. Set up Firebase for sync.</div></div>`;
+    if (badge) { badge.textContent = 'LOCAL ONLY'; badge.style.background='var(--purple-light)'; badge.style.color='var(--purple)'; }
+  }
+}
+
+function updateSyncSettingsUI() {
+  const statusEl = document.getElementById('sync-settings-status');
+  const descEl = document.getElementById('sync-description');
+  const icon = document.getElementById('set-firebase-icon');
+  const title = document.getElementById('set-firebase-title');
+  const body = document.getElementById('set-firebase-body');
+  const status = document.getElementById('set-firebase-status');
+  const emailEl = document.getElementById('set-email');
+  if (emailEl) emailEl.textContent = currentUser?.email || '—';
+  if (MODE === 'firebase') {
+    if (icon) icon.textContent = '🔥';
+    if (title) title.textContent = 'Firebase Authentication — Active';
+    if (body) body.textContent = `Signed in as ${currentUser?.email}. All data is securely stored in Firestore and synced in real-time across all your devices.`;
+    if (status) { status.className = 'fc-status on'; status.textContent = '● Firebase Connected'; }
+    if (descEl) descEl.textContent = 'Your data is synced in real time via Firebase Firestore. Any change on one device appears instantly on all others — including bKash & Nagad balances.';
+    if (statusEl) statusEl.innerHTML = `<div style="background:var(--accent-light);border:1px solid var(--accent);border-radius:8px;padding:12px 14px;font-size:12px"><div style="font-weight:700;color:var(--accent);margin-bottom:4px">✅ Real-Time Sync Active</div><div style="color:var(--muted)">Signed in as <strong>${currentUser?.email}</strong><br>Last sync: ${lastSyncTime ? new Date(lastSyncTime).toLocaleTimeString() : 'Connecting…'}<br>Changes appear on all devices instantly.</div></div>`;
+  } else {
+    if (icon) icon.textContent = '🎮';
+    if (title) title.textContent = 'Demo Mode — Local Storage';
+    if (body) body.textContent = 'Running in demo mode. Data is saved to this browser only. To enable real cross-device sync, set up Firebase (reload page for setup guide).';
+    if (status) { status.className = 'fc-status demo'; status.textContent = '● Demo Mode'; }
+    if (statusEl) statusEl.innerHTML = `<div style="background:var(--purple-light);border:1px solid var(--purple);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--text)"><div style="font-weight:700;color:var(--purple);margin-bottom:4px">🎮 Demo Mode</div><div style="color:var(--muted)">Data is only on this device. Reload the page and follow the Firebase setup guide to enable real sync.</div></div>`;
+  }
+}
+
+function refreshAllViews() {
+  if (activeTab === 'overview') renderOverview();
+  if (activeTab === 'routine') renderRoutine();
+  if (activeTab === 'study') renderStudy();
+  if (activeTab === 'finance') renderFinance();
+}
+
+// ═══════════════════════════════════════════════════════
+// INSTALL GUIDES
+// ═══════════════════════════════════════════════════════
+const installGuides = {
+  chrome:`<div class="pwa-banner"><div class="pb-icon">💡</div><div class="pb-text"><div class="pb-title">Chrome on laptop/desktop</div><div class="pb-sub">Must be served via http/https (not file://). Try Edge for easier local install.</div></div></div><div class="install-step"><div class="install-step-num">1</div><div class="install-step-text">Host this file or use: <strong>python -m http.server 8080</strong> then go to <strong>http://localhost:8080</strong></div></div><div class="install-step"><div class="install-step-num">2</div><div class="install-step-text">Look for the <strong>install icon (⊕)</strong> in Chrome's address bar</div></div><div class="install-step"><div class="install-step-num">3</div><div class="install-step-text">Click <strong>"Install"</strong></div></div>`,
+  edge:`<div class="install-step"><div class="install-step-num">1</div><div class="install-step-text">Open in <strong>Microsoft Edge</strong></div></div><div class="install-step"><div class="install-step-num">2</div><div class="install-step-text">Click <strong>…</strong> menu → Apps → <strong>"Install this site as an app"</strong></div></div><div class="install-step"><div class="install-step-num">3</div><div class="install-step-text">Click <strong>Install</strong> — works even from file://!</div></div>`,
+  safari:`<div class="install-step"><div class="install-step-num">1</div><div class="install-step-text">Open in <strong>Safari</strong> on iPhone/iPad</div></div><div class="install-step"><div class="install-step-num">2</div><div class="install-step-text">Tap <strong>Share (□↑)</strong> → <strong>"Add to Home Screen"</strong></div></div><div class="install-step"><div class="install-step-num">3</div><div class="install-step-text">Tap <strong>Add</strong></div></div>`,
+  android:`<div class="install-step"><div class="install-step-num">1</div><div class="install-step-text">Open in <strong>Chrome</strong> on Android</div></div><div class="install-step"><div class="install-step-num">2</div><div class="install-step-text">Tap <strong>⋮</strong> menu → <strong>"Add to Home screen"</strong></div></div><div class="install-step"><div class="install-step-num">3</div><div class="install-step-text">Tap <strong>Add</strong></div></div>`
+};
+function showInstallGuide(type, btn) {
+  document.querySelectorAll('.browser-tab').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('install-guide-content').innerHTML = installGuides[type] || '';
+}
+
+// ═══════════════════════════════════════════════════════
+// SETTINGS
+// ═══════════════════════════════════════════════════════
+function settingsKey() { return `sft_settings_${currentUser?.uid}`; }
+let SETTINGS = { alarmEnabled: true, advanceMin: 5, soundEnabled: true };
+function loadSettings() {
+  try { const s = JSON.parse(localStorage.getItem(settingsKey())); if (s) SETTINGS = {...SETTINGS, ...s}; } catch {}
+  document.getElementById('alarm-toggle').checked = SETTINGS.alarmEnabled;
+  document.getElementById('sound-toggle').checked = SETTINGS.soundEnabled;
+  document.getElementById('alarm-advance').value = String(SETTINGS.advanceMin);
+}
+function saveSettings() {
+  SETTINGS.alarmEnabled = document.getElementById('alarm-toggle').checked;
+  SETTINGS.soundEnabled = document.getElementById('sound-toggle').checked;
+  SETTINGS.advanceMin = parseInt(document.getElementById('alarm-advance').value) || 5;
+  localStorage.setItem(settingsKey(), JSON.stringify(SETTINGS));
+  scheduleAlarms();
+}
+
+// ═══════════════════════════════════════════════════════
+// WALLET
+// ═══════════════════════════════════════════════════════
+let editingWallet = null;
+function openWalletModal(type) {
+  editingWallet = type;
+  const w = D.wallets[type] || { balance: 0 };
+  document.getElementById('wallet-modal-title').textContent = `Update ${type === 'bkash' ? 'bKash' : 'Nagad'} Balance`;
+  document.getElementById('wallet-balance-inp').value = w.balance || 0;
+  document.getElementById('wallet-note-inp').value = w.note || '';
+  document.getElementById('wallet-modal').classList.add('open');
+}
+function closeWalletModal(e) { if (e.target === document.getElementById('wallet-modal')) document.getElementById('wallet-modal').classList.remove('open'); }
+
+function saveWalletBalance() {
+  const bal = parseFloat(document.getElementById('wallet-balance-inp').value) || 0;
+  const note = document.getElementById('wallet-note-inp').value.trim();
+  if (!D.wallets) D.wallets = { bkash:{balance:0,updated:'',note:''}, nagad:{balance:0,updated:'',note:''} };
+  const now = new Date();
+  D.wallets[editingWallet] = { balance: bal, updated: now.toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}), note, _ts: now.getTime() };
+  save();
+  document.getElementById('wallet-modal').classList.remove('open');
+  renderWallets();
+  toast(`${editingWallet === 'bkash' ? 'bKash' : 'Nagad'} balance updated · syncing…`);
+}
+
+function openWalletTxModal() { document.getElementById('wallet-tx-modal').classList.add('open'); }
+function closeWalletTxModal(e) { if (e.target === document.getElementById('wallet-tx-modal')) document.getElementById('wallet-tx-modal').classList.remove('open'); }
+
+function addWalletTx() {
+  const wallet = document.getElementById('wtx-wallet').value;
+  const type = document.getElementById('wtx-type').value;
+  const amt = parseFloat(document.getElementById('wtx-amt').value) || 0;
+  const desc = document.getElementById('wtx-desc').value.trim();
+  if (!amt || amt <= 0) { toast('Enter valid amount'); return; }
+  if (!D.wallet_tx) D.wallet_tx = [];
+  D.wallet_tx.push({ id: D.next_id++, wallet, type, amt, desc, date: todayStr(), time: new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}) });
+  if (!D.wallets) D.wallets = { bkash:{balance:0,updated:''}, nagad:{balance:0,updated:''} };
+  const w = D.wallets[wallet] || { balance: 0 };
+  w.balance = Math.max(0, (w.balance || 0) + (type === 'in' ? amt : -amt));
+  w.updated = new Date().toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+  w._ts = Date.now();
+  D.wallets[wallet] = w;
+  document.getElementById('wtx-amt').value = '';
+  document.getElementById('wtx-desc').value = '';
+  save();
+  document.getElementById('wallet-tx-modal').classList.remove('open');
+  renderWallets();
+  toast('Transaction logged · Balance updated · Syncing…');
+}
+
+function renderWallets() {
+  const bk = D.wallets?.bkash || {balance:0,updated:'Not set'};
+  const ng = D.wallets?.nagad || {balance:0,updated:'Not set'};
+  const now = Date.now();
+  const bkStale = bk._ts && (now - bk._ts) > 3600000;
+  const ngStale = ng._ts && (now - ng._ts) > 3600000;
+  const bkEl = document.getElementById('bkash-balance');
+  const ngEl = document.getElementById('nagad-balance');
+  if (bkEl) bkEl.textContent = '৳' + fmt(bk.balance || 0);
+  if (ngEl) ngEl.textContent = '৳' + fmt(ng.balance || 0);
+  const bkUp = document.getElementById('bkash-updated'); const ngUp = document.getElementById('nagad-updated');
+  if (bkUp) bkUp.textContent = bk.updated ? 'Updated: ' + bk.updated : 'Tap to set balance';
+  if (ngUp) ngUp.textContent = ng.updated ? 'Updated: ' + ng.updated : 'Tap to set balance';
+  const bkBadge = document.getElementById('bkash-sync-status'); const ngBadge = document.getElementById('nagad-sync-status');
+  if (bkBadge) { if(bk.updated){bkBadge.className=`wc-sync-badge ${bkStale?'stale':'live'}`;bkBadge.textContent=bkStale?'⚠ Stale':'✓ Synced';}else bkBadge.innerHTML=''; }
+  if (ngBadge) { if(ng.updated){ngBadge.className=`wc-sync-badge ${ngStale?'stale':'live'}`;ngBadge.textContent=ngStale?'⚠ Stale':'✓ Synced';}else ngBadge.innerHTML=''; }
+  const total = (bk.balance || 0) + (ng.balance || 0);
+  const wt = document.getElementById('wallet-total'); if(wt) wt.textContent = '৳' + fmt(total);
+  updateWalletSyncBanner();
+  const txList = document.getElementById('wallet-tx-list');
+  if (txList) {
+    const txs = (D.wallet_tx || []).slice().reverse().slice(0, 20);
+    if (!txs.length) { txList.innerHTML = '<div class="empty" style="padding:16px"><div class="empty-icon" style="font-size:24px">📱</div><p style="font-size:12px">No wallet transactions yet</p></div>'; return; }
+    txList.innerHTML = txs.map(t => {
+      const isIn = t.type === 'in'; const wColor = t.wallet === 'bkash' ? 'var(--bkash)' : 'var(--nagad)';
+      return `<div class="wallet-tx-item"><div class="wtx-dot ${isIn?'in':'out'}"></div><div style="flex:1"><div style="font-weight:500;font-size:13px">${esc(t.desc||'—')}</div><div style="font-size:10px;color:var(--muted)">${t.date} · ${t.time||''}</div></div><span style="font-size:10px;font-weight:700;color:${wColor};background:${t.wallet==='bkash'?'var(--bkash-light)':'var(--nagad-light)'};padding:2px 7px;border-radius:10px">${t.wallet==='bkash'?'bKash':'Nagad'}</span><span style="font-weight:700;font-family:var(--mono);color:${isIn?'var(--accent)':'var(--danger)'}"> ${isIn?'+':'-'}৳${fmt(t.amt)}</span><button class="btn-icon" onclick="deleteWalletTx(${t.id})">✕</button></div>`;
+    }).join('');
+  }
+  const ov = document.getElementById('ov-wallet-grid');
+  if (ov) {
+    ov.innerHTML = `
+      <div class="wallet-card bkash" onclick="switchTab('finance',document.querySelectorAll('.nav-btn')[3])" style="cursor:pointer">
+        <div class="wc-logo">💗</div><div class="wc-name">bKash</div>
+        <div class="wc-balance">৳${fmt(bk.balance||0)}</div>
+        <div class="wc-updated">${bk.updated?'Updated: '+bk.updated:'Tap Finance to update'}</div>
+        <div class="${`wc-sync-badge ${bkStale?'stale':'live'}`}" style="margin-top:4px">${bk.updated?(bkStale?'⚠ May be outdated':'✓ Synced across devices'):''}</div>
+      </div>
+      <div class="wallet-card nagad" onclick="switchTab('finance',document.querySelectorAll('.nav-btn')[3])" style="cursor:pointer">
+        <div class="wc-logo">🟠</div><div class="wc-name">Nagad</div>
+        <div class="wc-balance">৳${fmt(ng.balance||0)}</div>
+        <div class="wc-updated">${ng.updated?'Updated: '+ng.updated:'Tap Finance to update'}</div>
+        <div class="${`wc-sync-badge ${ngStale?'stale':'live'}`}" style="margin-top:4px">${ng.updated?(ngStale?'⚠ May be outdated':'✓ Synced across devices'):''}</div>
+      </div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// NOTIFICATIONS & ALARMS
+// ═══════════════════════════════════════════════════════
+let notifList = []; let alarmTimers = [];
+function requestNotifPermission() {
+  if (!('Notification' in window)) { toast('Notifications not supported'); return; }
+  Notification.requestPermission().then(p => { updateNotifStatus(); if (p === 'granted') { toast('Notifications enabled ✓'); scheduleAlarms(); } else toast('Permission denied'); });
+}
+function updateNotifStatus() {
+  const el = document.getElementById('notif-perm-status'); const btn = document.getElementById('notif-enable-btn');
+  if (!('Notification' in window)) { el.textContent = 'Not supported'; if(btn)btn.style.display='none'; return; }
+  const p = Notification.permission;
+  el.textContent = p==='granted'?'✅ Enabled':p==='denied'?'❌ Blocked — enable in browser settings':'⚠️ Not yet enabled';
+  if (btn) btn.style.display = p==='granted'?'none':'flex';
+}
+function clearAlarmTimers() { alarmTimers.forEach(t => clearTimeout(t)); alarmTimers = []; }
+function scheduleAlarms() {
+  clearAlarmTimers(); if (!SETTINGS.alarmEnabled || !D) return;
+  const bdt = getBDT(); const todayIdx = String(bdt.getDay());
+  const acts = D.activities[todayIdx] || [];
+  acts.forEach(act => {
+    if (!act.start || act.done) return;
+    const [h, m] = act.start.split(':').map(Number);
+    const target = new Date(bdt); target.setHours(h, m - SETTINGS.advanceMin, 0, 0);
+    const ms = target - bdt; if (ms > 0 && ms < 86400000) alarmTimers.push(setTimeout(() => fireAlarm(act), ms));
+    const targetE = new Date(bdt); targetE.setHours(h, m, 0, 0);
+    const msE = targetE - bdt; if (msE > 0 && msE < 86400000) alarmTimers.push(setTimeout(() => fireAlarm(act, true), msE));
+  });
+}
+function fireAlarm(act, isNow=false) {
+  const msg = isNow ? `⏰ Starting now: ${act.name}` : `🔔 ${SETTINGS.advanceMin} min until: ${act.name} at ${fmt12(act.start)}`;
+  addNotification(act.name, msg);
+  if (SETTINGS.soundEnabled) playAlarmSound(isNow);
+  if (Notification.permission === 'granted') new Notification(isNow?'⏰ Activity Starting!':'🔔 Upcoming Activity', { body:msg, tag:`alarm-${act.id}`, requireInteraction:isNow });
+}
+function playAlarmSound(isStart=false) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = isStart ? [523,659,784,1047] : [523,659,523]; let time = ctx.currentTime;
+    notes.forEach(freq => { const osc=ctx.createOscillator(); const gain=ctx.createGain(); osc.connect(gain); gain.connect(ctx.destination); osc.frequency.value=freq; osc.type='sine'; gain.gain.setValueAtTime(0,time); gain.gain.linearRampToValueAtTime(0.4,time+0.05); gain.gain.exponentialRampToValueAtTime(0.001,time+0.4); osc.start(time); osc.stop(time+0.4); time+=0.18; });
+  } catch(e) {}
+}
+function testAlarm() { playAlarmSound(false); addNotification('Test Alarm', 'This is how your activity alarms will look!'); toast('🔔 Test alarm fired!'); }
+function addNotification(title, body) { notifList.unshift({title, body, time: new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'})}); if(notifList.length>50) notifList.pop(); renderNotifPanel(); }
+function renderNotifPanel() {
+  const badge = document.getElementById('notif-badge'); const list = document.getElementById('notif-list');
+  if (!notifList.length) { list.innerHTML='<div class="np-empty">No notifications yet</div>'; badge.style.display='none'; return; }
+  badge.style.display='flex'; badge.textContent=notifList.length>9?'9+':notifList.length;
+  list.innerHTML = notifList.map(n => `<div class="notif-item"><div class="ni-title">${esc(n.title)}</div><div class="ni-body">${esc(n.body)}</div><div class="ni-time">${n.time}</div></div>`).join('');
+}
+function clearNotifications() { notifList=[]; renderNotifPanel(); toggleNotifPanel(); }
+let notifPanelOpen=false, userMenuOpen=false;
+function toggleNotifPanel() { notifPanelOpen=!notifPanelOpen; document.getElementById('notif-panel').classList.toggle('open',notifPanelOpen); document.getElementById('user-menu').classList.remove('open'); }
+function toggleUserMenu() { userMenuOpen=!userMenuOpen; document.getElementById('user-menu').classList.toggle('open',userMenuOpen); document.getElementById('notif-panel').classList.remove('open'); notifPanelOpen=false; }
+document.addEventListener('click', e => {
+  if (!e.target.closest('.notif-panel')&&!e.target.closest('.notif-btn')) { document.getElementById('notif-panel').classList.remove('open'); notifPanelOpen=false; }
+  if (!e.target.closest('.user-menu')&&!e.target.closest('.user-badge')) { document.getElementById('user-menu').classList.remove('open'); userMenuOpen=false; }
+});
+
+// ═══════════════════════════════════════════════════════
+// AI EXCEL IMPORT
+// ═══════════════════════════════════════════════════════
+let parsedActivities = [];
+function handleDragOver(e) { e.preventDefault(); document.getElementById('import-zone').classList.add('drag-over'); }
+function handleDragLeave() { document.getElementById('import-zone').classList.remove('drag-over'); }
+function handleDrop(e) { e.preventDefault(); handleDragLeave(); const file = e.dataTransfer.files[0]; if(file) processExcelFile(file); }
+function handleFileUpload(e) { const file = e.target.files[0]; if(file) processExcelFile(file); }
+async function processExcelFile(file) {
+  const box = document.getElementById('ai-result-box'); const items = document.getElementById('ai-result-items');
+  box.classList.add('show');
+  items.innerHTML = `<div class="ai-thinking"><div class="spin">⚙️</div><div style="margin-top:8px;font-size:13px">AI is reading your file…</div></div>`;
+  try {
+    const data = await readExcel(file);
+    if (!data || !data.length) { items.innerHTML=`<div style="color:var(--danger);font-size:13px;padding:10px">Could not read file.</div>`; return; }
+    const tableText = data.slice(0,60).map(row => Object.values(row).join(' | ')).join('\n');
+    const prompt = `You are a routine parser. Here is data from a spreadsheet:\n\n${tableText}\n\nExtract all activities. Return ONLY a valid JSON array with fields: name (string), start (HH:MM 24h or ""), end (HH:MM 24h or ""), cat (study/health/finance/other). No explanation, no markdown, just the JSON array.`;
+    const response = await fetch("https://api.anthropic.com/v1/messages", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,messages:[{role:"user",content:prompt}]}) });
+    const result = await response.json();
+    const text = (result.content||[]).map(c=>c.text||'').join('');
+    parsedActivities = JSON.parse(text.replace(/```json|```/g,'').trim());
+    renderAiResults();
+  } catch(err) { items.innerHTML=`<div style="color:var(--danger);font-size:13px;padding:10px">⚠️ AI parsing failed: ${err.message}</div>`; }
+}
+async function readExcel(file) {
+  return new Promise((res,rej) => {
+    const reader = new FileReader();
+    reader.onload = e => { try { const data=new Uint8Array(e.target.result); const wb=XLSX.read(data,{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; res(XLSX.utils.sheet_to_json(ws,{defval:''})); } catch(err) { rej(err); } };
+    reader.onerror = rej; reader.readAsArrayBuffer(file);
+  });
+}
+function renderAiResults() {
+  const items = document.getElementById('ai-result-items');
+  if (!parsedActivities.length) { items.innerHTML=`<div style="color:var(--muted);font-size:13px;padding:10px">No activities found.</div>`; return; }
+  const cc = {study:'cat-badge-study',health:'cat-badge-health',finance:'cat-badge-finance',other:'cat-badge-other'};
+  items.innerHTML = parsedActivities.map((a,i) => `<div class="ai-result-item"><input type="checkbox" checked id="ai-chk-${i}" data-idx="${i}"><span style="flex:1;font-weight:500">${esc(a.name)}</span>${a.start?`<span class="ari-time">${a.start}${a.end?' – '+a.end:''}</span>`:''}<span class="ari-cat badge ${cc[a.cat]||cc.other}">${a.cat||'other'}</span></div>`).join('');
+}
+function importSelected() {
+  const checks = document.querySelectorAll('[id^="ai-chk-"]'); let count = 0;
+  checks.forEach(chk => { if(chk.checked) { const a=parsedActivities[parseInt(chk.dataset.idx)]; const key=String(selDay); if(!D.activities[key])D.activities[key]=[]; D.activities[key].push({id:D.next_id++,name:a.name,cat:a.cat||'other',start:a.start||'',end:a.end||'',done:false}); count++; } });
+  save(); renderRoutine(); scheduleAlarms(); cancelImport(); document.getElementById('file-input').value='';
+  toast(`✅ Imported ${count} activities`);
+}
+function cancelImport() { document.getElementById('ai-result-box').classList.remove('show'); parsedActivities=[]; }
+
+// ═══════════════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════════════
+function getBDT() { const now = new Date(); return new Date(now.getTime() + (now.getTimezoneOffset()*60000) + 6*3600000); }
+function todayStr() { const d=getBDT(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function fmtDate(d) { const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']; const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return days[d.getDay()]+', '+d.getDate()+' '+months[d.getMonth()]+' '+d.getFullYear(); }
+const DAYS_SHORT=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DAYS_FULL=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function tickClock() { const d=getBDT(); let h=d.getHours(),m=d.getMinutes(),s=d.getSeconds(); const ampm=h>=12?'PM':'AM'; h=h%12||12; document.getElementById('clock').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+' '+ampm; document.getElementById('dateLabel').textContent=fmtDate(d)+' · BDT'; }
+
+// ═══════════════════════════════════════════════════════
+// NAV
+// ═══════════════════════════════════════════════════════
+let activeTab = 'overview';
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  activeTab = name;
+  if (name==='overview') renderOverview();
+  if (name==='routine') renderRoutine();
+  if (name==='study') renderStudy();
+  if (name==='finance') renderFinance();
+  if (name==='settings') { updateNotifStatus(); updateSyncSettingsUI(); showInstallGuide('chrome', document.querySelector('.browser-tab')); }
+}
+
+// ═══════════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════════
+let toastTimer;
+function toast(msg) { const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2400); }
+function showErr(el, msg) { el.textContent=msg; el.style.display='block'; setTimeout(()=>el.style.display='none',3500); }
+
+// ═══════════════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════════════
+const charts = {};
+function makeChart(id, cfg) { if(charts[id])charts[id].destroy(); const ctx=document.getElementById(id); if(!ctx)return; charts[id]=new Chart(ctx,cfg); }
+const C = {accent:'#1B9E75',accent2:'#2979D4',danger:'#D94040',amber:'#C07B10',purple:'#6B5FD8',border:'#E3E0D8',muted:'#78756E',text:'#1A1916',loanGive:'#0F9E8A',loanTake:'#C14B00'};
+function chartBarOpts(unit) { return {responsive:true,maintainAspectRatio:true,plugins:{legend:{labels:{font:{family:'DM Sans',size:11},color:C.muted,boxWidth:10}},tooltip:{callbacks:{label:c=>`${c.dataset.label||''}: ${unit}${fmt(c.parsed.y||c.parsed.x||0)}`}}},scales:{x:{grid:{display:false},ticks:{color:C.muted,font:{family:'DM Mono',size:10}},border:{color:C.border}},y:{grid:{color:C.border+'80'},ticks:{color:C.muted,font:{family:'DM Mono',size:10},callback:v=>unit+fmt(v)},border:{display:false}}}}; }
+
+// ═══════════════════════════════════════════════════════
+// OVERVIEW
+// ═══════════════════════════════════════════════════════
+function renderOverview() {
+  if (!D) return;
+  const fin=D.fin_log; const loans=D.loan_log||[];
+  const totalStudy=D.study_log.reduce((s,e)=>s+e.hours,0);
+  const totalSaving=fin.filter(e=>e.type==='saving').reduce((s,e)=>s+e.amt,0);
+  const totalInc=fin.filter(e=>e.type==='income').reduce((s,e)=>s+e.amt,0);
+  const totalExp=fin.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amt,0);
+  const TODAY_IDX=getBDT().getDay();
+  const todayActs=D.activities[String(TODAY_IDX)]||[];
+  const doneCnt=todayActs.filter(a=>a.done).length;
+  const loanGive=loans.filter(l=>l.type==='loan_give'&&l.status==='pending').reduce((s,l)=>s+l.amt,0);
+  const loanTake=loans.filter(l=>l.type==='loan_take'&&l.status==='pending').reduce((s,l)=>s+l.amt,0);
+  const metrics=[
+    {label:'Total Study',val:`${totalStudy.toFixed(1)}h`,sub:'all sessions',color:C.accent2},
+    {label:'Savings',val:`৳${fmt(totalSaving)}`,sub:`of ৳${fmt(D.saving_target)}`,color:C.accent},
+    {label:'Balance',val:`৳${fmt(totalInc-totalExp)}`,sub:'income − expenses',color:C.text},
+    {label:'Today Tasks',val:`${doneCnt}/${todayActs.length}`,sub:'completed',color:C.purple},
+    {label:'Loans Given',val:`৳${fmt(loanGive)}`,sub:'pending',color:C.loanGive},
+    {label:'Loans Taken',val:`৳${fmt(loanTake)}`,sub:'pending',color:C.loanTake},
+  ];
+  document.getElementById('ov-metrics').innerHTML=metrics.map(m=>`<div class="metric-card"><div class="metric-label">${m.label}</div><div class="metric-val" style="color:${m.color}">${m.val}</div><div class="metric-sub">${m.sub}</div></div>`).join('');
+  renderWallets(); updateSyncBannerOv();
+  const bdt=getBDT(); const labels=[],data=[];
+  for(let i=6;i>=0;i--){const d=new Date(bdt);d.setDate(d.getDate()-i);const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');labels.push(DAYS_SHORT[d.getDay()]);data.push(D.study_log.filter(e=>e.date===ds).reduce((s,e)=>s+e.hours,0));}
+  makeChart('ov-study-chart',{type:'bar',data:{labels,datasets:[{data,backgroundColor:C.accent2+'CC',borderRadius:6,borderSkipped:false}]},options:chartBarOpts('h')});
+  const totalSav=D.fin_log.filter(e=>e.type==='saving').reduce((s,e)=>s+e.amt,0);
+  makeChart('ov-save-chart',{type:'doughnut',data:{labels:['Saved','Remaining'],datasets:[{data:[totalSav||0.01,Math.max(0,D.saving_target-totalSav)],backgroundColor:[C.accent,C.border],borderWidth:0,cutout:'72%'}]},options:{plugins:{legend:{display:false}},maintainAspectRatio:true}});
+  const cats=['Food','Transport','Education','Entertainment','Bills','Other'];
+  const incV=cats.map(c=>fin.filter(e=>e.type==='income'&&e.cat===c).reduce((s,e)=>s+e.amt,0));
+  const expV=cats.map(c=>fin.filter(e=>e.type==='expense'&&e.cat===c).reduce((s,e)=>s+e.amt,0));
+  makeChart('ov-fin-chart',{type:'bar',data:{labels:cats,datasets:[{label:'Income',data:incV,backgroundColor:C.accent+'CC',borderRadius:4,borderSkipped:false},{label:'Expense',data:expV,backgroundColor:C.danger+'CC',borderRadius:4,borderSkipped:false}]},options:chartBarOpts('৳')});
+  const lgTotal=loans.filter(l=>l.type==='loan_give').reduce((s,l)=>s+l.amt,0);
+  const ltTotal=loans.filter(l=>l.type==='loan_take').reduce((s,l)=>s+l.amt,0);
+  const lgPaid=loans.filter(l=>l.type==='loan_give'&&l.status==='paid').reduce((s,l)=>s+l.amt,0);
+  const ltPaid=loans.filter(l=>l.type==='loan_take'&&l.status==='paid').reduce((s,l)=>s+l.amt,0);
+  makeChart('ov-loan-chart',{type:'bar',data:{labels:['Loans Given','Loans Taken'],datasets:[{label:'Total',data:[lgTotal,ltTotal],backgroundColor:[C.loanGive+'99',C.loanTake+'99'],borderRadius:6,borderSkipped:false},{label:'Paid/Received',data:[lgPaid,ltPaid],backgroundColor:[C.loanGive,C.loanTake],borderRadius:6,borderSkipped:false}]},options:chartBarOpts('৳')});
+}
+
+// ═══════════════════════════════════════════════════════
+// ROUTINE
+// ═══════════════════════════════════════════════════════
+let selDay = getBDT().getDay();
+function renderRoutine() {
+  if (!D) return;
+  const TODAY_IDX = getBDT().getDay();
+  const strip = document.getElementById('day-strip');
+  strip.innerHTML = DAYS_FULL.map((d,i) => `<button class="day-btn ${i===TODAY_IDX?'today-marker':''} ${i===selDay?'active':''}" onclick="selectDay(${i})">${DAYS_SHORT[i]}</button>`).join('');
+  const acts = (D.activities[String(selDay)]||[]).slice().sort((a,b)=>(a.start||'99:99')>(b.start||'99:99')?1:-1);
+  const done = acts.filter(a=>a.done).length; const pct = acts.length ? Math.round(done/acts.length*100) : 0;
+  document.getElementById('routine-progress-label').textContent = `${done}/${acts.length} completed · ${pct}%`;
+  document.getElementById('routine-progress-fill').style.width = pct + '%';
+  const list = document.getElementById('act-list');
+  if (!acts.length) { list.innerHTML=`<div class="empty"><div class="empty-icon">📋</div><p>No activities for this day.<br>Add one or import from Excel!</p></div>`; return; }
+  list.innerHTML = acts.map(a => {
+    const catCls = 'cat-badge-'+(a.cat||'other');
+    const timeHtml = a.start ? `<span class="time-chip">${fmt12(a.start)}${a.end?' – '+fmt12(a.end):''}</span>` : '';
+    const durHtml = a.start&&a.end ? `<span class="dur-chip">${duration(a.start,a.end)}</span>` : '';
+    const alarmHtml = SETTINGS.alarmEnabled&&a.start&&!a.done ? `<span class="alarm-chip"><span class="alarm-pulse"></span>alarm</span>` : '';
+    return `<div class="act-row ${a.done?'done':''}"><div class="check-box ${a.done?'checked':''}" onclick="toggleAct(${a.id})">✓</div><span class="act-name">${esc(a.name)}</span>${timeHtml}${durHtml}${alarmHtml}<span class="badge ${catCls}">${a.cat||'other'}</span><button class="btn-icon" onclick="deleteAct(${a.id})">✕</button></div>`;
+  }).join('');
+}
+function selectDay(i) { selDay=i; renderRoutine(); }
+function addActivity() {
+  const name=document.getElementById('act-name').value.trim();
+  const start=document.getElementById('act-start').value.trim();
+  const end=document.getElementById('act-end').value.trim();
+  const cat=document.getElementById('act-cat').value;
+  if (!name) { toast('Enter an activity name'); return; }
+  const s=parseTime(start), e=parseTime(end);
+  if (start&&!s) { toast('Invalid start time (use HH:MM)'); return; }
+  if (end&&!e) { toast('Invalid end time (use HH:MM)'); return; }
+  const key=String(selDay);
+  if (!D.activities[key]) D.activities[key]=[];
+  D.activities[key].push({id:D.next_id++,name,cat,start:s?`${s[0]}:${String(s[1]).padStart(2,'0')}`:'',end:e?`${e[0]}:${String(e[1]).padStart(2,'0')}`:'',done:false});
+  document.getElementById('act-name').value=''; document.getElementById('act-start').value=''; document.getElementById('act-end').value='';
+  save(); renderRoutine(); scheduleAlarms(); toast('Activity added ✓');
+}
+function toggleAct(id) { const key=String(selDay); const a=D.activities[key].find(x=>x.id===id); if(a){a.done=!a.done; save(); renderRoutine();} }
+function deleteAct(id) { const key=String(selDay); D.activities[key]=D.activities[key].filter(a=>a.id!==id); save(); renderRoutine(); scheduleAlarms(); toast('Deleted'); }
+
+// ═══════════════════════════════════════════════════════
+// STUDY
+// ═══════════════════════════════════════════════════════
+function renderStudy() {
+  if (!D) return;
+  const log=D.study_log;
+  const total=log.reduce((s,e)=>s+e.hours,0);
+  const today=todayStr();
+  const todayH=log.filter(e=>e.date===today).reduce((s,e)=>s+e.hours,0);
+  const bdt=getBDT(); const weekAgo=new Date(bdt); weekAgo.setDate(weekAgo.getDate()-7);
+  const weekH=log.filter(e=>new Date(e.date)>=weekAgo).reduce((s,e)=>s+e.hours,0);
+  const subjects=[...new Set(log.map(e=>e.subject))];
+  document.getElementById('study-metrics').innerHTML=[
+    {l:'Total Hours',v:`${total.toFixed(1)}h`,s:'all sessions',c:C.accent2},
+    {l:'Today',v:`${todayH.toFixed(1)}h`,s:'logged today',c:C.accent},
+    {l:'This Week',v:`${weekH.toFixed(1)}h`,s:'last 7 days',c:C.purple},
+    {l:'Sessions',v:log.length,s:`${subjects.length} subjects`,c:C.amber},
+  ].map(m=>`<div class="metric-card"><div class="metric-label">${m.l}</div><div class="metric-val" style="color:${m.c}">${m.v}</div><div class="metric-sub">${m.s}</div></div>`).join('');
+  const subH={}; log.forEach(e=>{subH[e.subject]=(subH[e.subject]||0)+e.hours});
+  const ss=Object.keys(subH), hh=ss.map(s=>subH[s]);
+  const pal=[C.accent2,C.purple,C.accent,C.amber,C.danger];
+  makeChart('study-bar-chart',{type:'bar',data:{labels:ss,datasets:[{data:hh,backgroundColor:ss.map((_,i)=>pal[i%pal.length]+'CC'),borderRadius:6,borderSkipped:false}]},options:{...chartBarOpts('h'),indexAxis:'y'}});
+  makeChart('study-pie-chart',{type:'doughnut',data:{labels:ss,datasets:[{data:hh,backgroundColor:ss.map((_,i)=>pal[i%pal.length]),borderWidth:0}]},options:{plugins:{legend:{position:'bottom',labels:{font:{family:'DM Sans',size:11},color:C.muted,boxWidth:10}}},maintainAspectRatio:true}});
+  const list=document.getElementById('study-list');
+  if (!log.length) { list.innerHTML=`<div class="empty"><div class="empty-icon">📚</div><p>No sessions yet</p></div>`; return; }
+  list.innerHTML=[...log].reverse().map(e=>`<div class="list-item"><span style="font-size:18px">📚</span><span style="flex:1;font-weight:500">${esc(e.subject)}</span><span style="font-size:12px;color:var(--muted)">${e.date}</span><span style="font-weight:700;color:${C.accent2};font-family:var(--mono)">${e.hours}h</span><button class="btn-icon" onclick="deleteStudy(${e.id})">✕</button></div>`).join('');
+}
+function addStudy() {
+  const subj=document.getElementById('study-subj').value.trim(); const hrs=parseFloat(document.getElementById('study-hours').value);
+  if (!subj) { toast('Enter a subject'); return; } if (!hrs||hrs<=0) { toast('Enter valid hours'); return; }
+  D.study_log.push({id:D.next_id++,subject:subj,hours:hrs,date:todayStr()});
+  document.getElementById('study-subj').value=''; document.getElementById('study-hours').value='';
+  save(); renderStudy(); toast('Session logged ✓');
+}
+function deleteStudy(id) { D.study_log=D.study_log.filter(e=>e.id!==id); save(); renderStudy(); toast('Deleted'); }
+
+// ═══════════════════════════════════════════════════════
+// FINANCE
+// ═══════════════════════════════════════════════════════
+let finFilter = 'all';
+function setFinTab(f, btn) { finFilter=f; document.querySelectorAll('.fin-tab').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderFinList(); }
+
+function renderFinance() {
+  if (!D) return;
+  const fin=D.fin_log; const loans=D.loan_log||[];
+  const income=fin.filter(e=>e.type==='income').reduce((s,e)=>s+e.amt,0);
+  const expense=fin.filter(e=>e.type==='expense').reduce((s,e)=>s+e.amt,0);
+  const saving=fin.filter(e=>e.type==='saving').reduce((s,e)=>s+e.amt,0);
+  const bal=income-expense;
+  document.getElementById('fin-metrics').innerHTML=[
+    {l:'Income',v:`৳${fmt(income)}`,c:C.accent},{l:'Expenses',v:`৳${fmt(expense)}`,c:C.danger},
+    {l:'Saved',v:`৳${fmt(saving)}`,c:C.accent2},{l:'Balance',v:`৳${fmt(bal)}`,c:bal>=0?C.text:C.danger},
+  ].map(m=>`<div class="metric-card"><div class="metric-label">${m.l}</div><div class="metric-val" style="color:${m.c}">${m.v}</div></div>`).join('');
+  renderWallets();
+  const lgTotal=loans.filter(l=>l.type==='loan_give').reduce((s,l)=>s+l.amt,0);
+  const ltTotal=loans.filter(l=>l.type==='loan_take').reduce((s,l)=>s+l.amt,0);
+  const lgPend=loans.filter(l=>l.type==='loan_give'&&l.status==='pending');
+  const ltPend=loans.filter(l=>l.type==='loan_take'&&l.status==='pending');
+  document.getElementById('loan-give-total').textContent=`৳${fmt(lgTotal)}`;
+  document.getElementById('loan-give-pending').textContent=`${lgPend.length} pending · ৳${fmt(lgPend.reduce((s,l)=>s+l.amt,0))}`;
+  document.getElementById('loan-take-total').textContent=`৳${fmt(ltTotal)}`;
+  document.getElementById('loan-take-pending').textContent=`${ltPend.length} pending · ৳${fmt(ltPend.reduce((s,l)=>s+l.amt,0))}`;
+  document.getElementById('saving-target').value=D.saving_target;
+  const cats=['Food','Transport','Education','Entertainment','Bills','Other'];
+  const incV=cats.map(c=>fin.filter(e=>e.type==='income'&&e.cat===c).reduce((s,e)=>s+e.amt,0));
+  const expV=cats.map(c=>fin.filter(e=>e.type==='expense'&&e.cat===c).reduce((s,e)=>s+e.amt,0));
+  makeChart('fin-cat-chart',{type:'bar',data:{labels:cats,datasets:[{label:'Income',data:incV,backgroundColor:C.accent+'CC',borderRadius:4,borderSkipped:false},{label:'Expense',data:expV,backgroundColor:C.danger+'CC',borderRadius:4,borderSkipped:false}]},options:chartBarOpts('৳')});
+  const pct=Math.min(100,Math.round(saving/Math.max(1,D.saving_target)*100));
+  makeChart('fin-save-chart',{type:'doughnut',data:{labels:['Saved','Remaining'],datasets:[{data:[saving||0.01,Math.max(0,D.saving_target-saving)],backgroundColor:[C.accent,C.border],borderWidth:0,cutout:'70%'}]},options:{plugins:{legend:{display:false}},maintainAspectRatio:true}});
+  renderFinList();
+}
+
+function renderFinList() {
+  if (!D) return;
+  const list=document.getElementById('fin-list'); const loans=D.loan_log||[];
+  if (finFilter==='loan_give'||finFilter==='loan_take') {
+    const filtered=loans.filter(l=>l.type===finFilter);
+    if (!filtered.length) { list.innerHTML=`<div class="empty"><div class="empty-icon">🤝</div><p>No loan entries</p></div>`; return; }
+    list.innerHTML=[...filtered].reverse().map(l=>{
+      const isGive=l.type==='loan_give'; const dotCls=l.status==='paid'?'dot-paid':'dot-pending'; const accentColor=isGive?'var(--loan-give)':'var(--loan-take)';
+      return `<div class="list-item" style="flex-wrap:wrap;gap:8px"><span style="font-size:18px">${isGive?'💸':'🤝'}</span><div style="flex:1;min-width:100px"><div style="font-weight:600;font-size:14px">${esc(l.person||'Unknown')}</div>${l.desc?`<div style="font-size:12px;color:var(--muted)">${esc(l.desc)}</div>`:''} ${l.due?`<div style="font-size:11px;color:var(--amber)">Due: ${l.due}</div>`:''}</div><div style="display:flex;align-items:center;gap:6px"><span class="status-dot ${dotCls}"></span><span style="font-size:12px;color:var(--muted)">${l.status==='paid'?(isGive?'Returned':'Repaid'):'Pending'}</span></div><span style="font-weight:700;font-family:var(--mono);color:${accentColor}">৳${fmt(l.amt)}</span><div style="display:flex;gap:4px">${l.status==='pending'?`<button class="btn btn-secondary" style="padding:4px 10px;font-size:11px" onclick="markLoanPaid(${l.id})">${isGive?'Mark Returned':'Mark Repaid'}</button>`:''}<button class="btn-icon" onclick="deleteLoan(${l.id})">✕</button></div></div>`;
+    }).join(''); return;
+  }
+  const allItems=[...D.fin_log.map(e=>({...e,_isLoan:false})),...loans.map(l=>({...l,_isLoan:true}))];
+  const filtered=finFilter==='all'?allItems:allItems.filter(e=>e.type===finFilter);
+  if (!filtered.length) { list.innerHTML=`<div class="empty"><div class="empty-icon">💰</div><p>No entries yet</p></div>`; return; }
+  list.innerHTML=[...filtered].sort((a,b)=>(b.id||0)-(a.id||0)).map(e=>{
+    if (e._isLoan) { const isGive=e.type==='loan_give'; const ac=isGive?'var(--loan-give)':'var(--loan-take)'; return `<div class="list-item"><span style="font-size:18px">${isGive?'💸':'🤝'}</span><span style="flex:1;font-weight:500">${esc(e.person||'?')} <span style="font-size:11px;background:${isGive?'var(--loan-give-light)':'var(--loan-take-light)'};color:${ac};padding:2px 6px;border-radius:4px;font-weight:600">${isGive?'Loan Given':'Loan Taken'}</span></span><span style="font-size:12px;color:var(--muted)">${e.date||''}</span><span style="font-weight:700;font-family:var(--mono);color:${ac}">৳${fmt(e.amt)}</span><button class="btn-icon" onclick="deleteLoan(${e.id})">✕</button></div>`; }
+    const icons={income:'⬇',saving:'🐷',expense:'⬆'}; const colors={income:C.accent,saving:C.accent2,expense:C.danger}; const pfx=e.type==='expense'?'-':'';
+    return `<div class="list-item"><span style="font-size:18px">${icons[e.type]||'·'}</span><div style="flex:1;min-width:60px"><div style="font-weight:500;font-size:14px">${esc(e.desc)}</div><div style="font-size:11px;color:var(--muted)">${e.cat||''}</div></div><span style="font-size:12px;color:var(--muted)">${e.date}</span><span style="font-weight:700;font-family:var(--mono);color:${colors[e.type]}">${pfx}৳${fmt(e.amt)}</span><button class="btn-icon" onclick="deleteFin(${e.id})">✕</button></div>`;
+  }).join('');
+}
+
+function setSavingTarget() { const v=parseInt(document.getElementById('saving-target').value); if(!v||v<=0){toast('Enter a valid target');return;} D.saving_target=v; save(); renderFinance(); toast('Target updated ✓'); }
+function openFinModal() { document.getElementById('fin-modal').classList.add('open'); }
+function closeFinModalDirect() { document.getElementById('fin-modal').classList.remove('open'); }
+function closeFinModal(e) { if(e.target===document.getElementById('fin-modal'))closeFinModalDirect(); }
+function onFinTypeChange() { const t=document.getElementById('fin-type').value; const isLoan=t==='loan_give'||t==='loan_take'; document.getElementById('loan-extra').style.display=isLoan?'block':'none'; document.getElementById('fin-cat-field').style.display=isLoan?'none':'block'; }
+function addFin() {
+  const type=document.getElementById('fin-type').value; const amt=parseInt(document.getElementById('fin-amt').value);
+  if (!amt||amt<=0) { toast('Enter a valid amount'); return; }
+  const isLoan=type==='loan_give'||type==='loan_take';
+  if (isLoan) {
+    const person=document.getElementById('loan-person').value.trim(); if(!person){toast('Enter person name');return;}
+    if (!D.loan_log) D.loan_log=[];
+    D.loan_log.push({id:D.next_id++,type,person,desc:document.getElementById('loan-note').value.trim(),amt,due:document.getElementById('loan-due').value,date:todayStr(),status:'pending'});
+    toast((type==='loan_give'?'Loan given':'Loan taken')+' recorded ✓');
+  } else {
+    const desc=document.getElementById('fin-desc').value.trim(); if(!desc){toast('Enter a description');return;}
+    D.fin_log.push({id:D.next_id++,desc,amt,type,cat:document.getElementById('fin-cat').value,date:todayStr()});
+    toast('Transaction added ✓');
+  }
+  ['fin-desc','fin-amt','loan-person','loan-note','loan-due'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  save(); closeFinModalDirect(); renderFinance();
+}
+function deleteFin(id) { D.fin_log=D.fin_log.filter(e=>e.id!==id); save(); renderFinance(); toast('Deleted'); }
+function deleteLoan(id) { D.loan_log=(D.loan_log||[]).filter(l=>l.id!==id); save(); renderFinance(); toast('Deleted'); }
+function markLoanPaid(id) { const l=(D.loan_log||[]).find(l=>l.id===id); if(l){l.status='paid'; save(); renderFinance(); toast('Marked ✓');} }
+function deleteWalletTx(id) { D.wallet_tx=(D.wallet_tx||[]).filter(t=>t.id!==id); save(); renderWallets(); toast('Deleted'); }
+
+// ═══════════════════════════════════════════════════════
+// EXPORT / IMPORT / CLEAR
+// ═══════════════════════════════════════════════════════
+function exportData() {
+  const json=JSON.stringify(D,null,2); const a=document.createElement('a');
+  a.href='data:application/json,'+encodeURIComponent(json);
+  a.download=`sft_${(currentUser?.email||'user').split('@')[0]}_${todayStr()}.json`; a.click(); toast('Data exported ✓');
+}
+function importDataFile() { document.getElementById('import-json-file').click(); }
+function doImportData(e) {
+  const file=e.target.files[0]; if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try {
+      const imported=JSON.parse(ev.target.result);
+      if (imported&&imported.study_log&&imported.fin_log) {
+        if (confirm('This will replace all your current data. Continue?')) { D=sanitizeData(imported); save(); refreshAllViews(); toast('Data imported ✓'); }
+      } else toast('Invalid backup file');
+    } catch { toast('Could not read file'); }
+  }; reader.readAsText(file);
+}
+function confirmClearData() {
+  if (confirm('Delete ALL your data? Cannot be undone.')) {
+    D=defaultData(); save();
+    if (MODE === 'demo') localStorage.removeItem(demoUserKey());
+    refreshAllViews(); toast('Data cleared');
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════
+function fmt(n) { n=Math.round(n); if(n>=10000000)return(n/10000000).toFixed(1)+'Cr'; if(n>=100000)return(n/100000).toFixed(1)+'L'; if(n>=1000)return(n/1000).toFixed(1)+'K'; return String(n); }
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function parseTime(t) { t=String(t||'').trim(); const m=/^(\d{1,2}):(\d{2})$/.exec(t); if(m){const h=+m[1],mn=+m[2];if(h<24&&mn<60)return[h,mn];} return null; }
+function fmt12(t) { if(!t)return'—'; try{const[h,m]=t.split(':').map(Number);const s=h>=12?'PM':'AM';const h12=h%12||12;return`${h12}:${String(m).padStart(2,'0')} ${s}`}catch{return t;} }
+function duration(s,e) { try{const[sh,sm]=s.split(':').map(Number);const[eh,em]=e.split(':').map(Number);const tot=(eh*60+em)-(sh*60+sm);if(tot<=0)return'';const h=Math.floor(tot/60),m=tot%60;return h?`${h}h${m?` ${m}m`:''}`:m+'m'}catch{return'';} }
+
+// ═══════════════════════════════════════════════════════
+// KEYBOARD SHORTCUTS
+// ═══════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (e.target.tagName==='INPUT'||e.target.tagName==='SELECT'||e.target.tagName==='TEXTAREA') return;
+  const nav=document.querySelectorAll('.nav-btn');
+  if (e.key==='1') switchTab('overview',nav[0]);
+  if (e.key==='2') switchTab('routine',nav[1]);
+  if (e.key==='3') switchTab('study',nav[2]);
+  if (e.key==='4') switchTab('finance',nav[3]);
+  if (e.key==='5') switchTab('settings',nav[4]);
+});
+</script>
+</body>
+</html>
